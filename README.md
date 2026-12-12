@@ -1,22 +1,120 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://ai.google.dev/static/site-assets/images/share-ais-513315318.png" />
+<div dir="rtl">
+
+# JARVIS
+
+> به یاد تونی 
+
+Kotlin
+
+[![Build](https://github.com/arefkyanmehr1/JARVIS/actions/workflows/ci.yml/badge.svg)](https://github.com/arefkyanmehr1/JARVIS/actions)
+[![Release](https://img.shields.io/github/v/release/arefkyanmehr1/JARVIS?label=version&color=blue)](https://github.com/arefkyanmehr1/JARVIS/releases/latest)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![Stars](https://img.shields.io/github/stars/arefkyanmehr1/JARVIS?style=social)](https://github.com/arefkyanmehr1/JARVIS/stargazers)
+
+[English](README.en.md) · [فارسی](README.md)
+
+<!-- تصویر معرفی پروژه در اینجا قرار گیرد: ![نمای کلی پروژه](docs/screenshot.png) -->
+
+## فهرست مطالب
+
+- [معرفی](#معرفی)
+- [قابلیتهای کلیدی](#قابلیتهای-کلیدی)
+- [پیشنیازها](#پیشنیازها)
+- [شروع سریع](#شروع-سریع)
+- [متغیرهای محیطی](#متغیرهای-محیطی)
+- [ساختار پروژه](#ساختار-پروژه)
+- [نقشه راه](#نقشه-راه)
+- [مشارکت](#مشارکت)
+- [سوالات متداول](#سوالات-متداول)
+- [منابع](#منابع)
+
+## معرفی
+
+به یاد تونی . این پروژه با تمرکز بر سادگی، استقرار سریع و نگهداری آسان طراحی شده است و تمام اجزای مورد نیاز برای اجرا را در اختیار کاربر قرار میدهد.
+
+## قابلیتهای کلیدی
+
+- **Run Locally**
+
+## پیشنیازها
+
+- اندروید استودیو و JDK 21
+
+## شروع سریع
+
+<div dir="ltr">
+
+```bash
+./gradlew assembleDebug
+```
+
 </div>
 
-# Run and deploy your AI Studio app
+## متغیرهای محیطی
 
-This contains everything you need to run your app locally.
+| نام متغیر | توضیح |
+| --- | --- |
+| `GEMINI_API_KEY` | مقدار مربوطه را در محیط خود تنظیم کنید |
 
-View your app in AI Studio: https://ai.studio/apps/c097d77d-7a24-46e7-a589-17db4722ed95
+## ساختار پروژه
 
-## Run Locally
+<div dir="ltr">
 
-**Prerequisites:**  [Android Studio](https://developer.android.com/studio)
+```
+├── `README.md`
+├── `app`
+├── `build.gradle.kts`
+├── `gradle`
+├── `gradle.properties`
+├── `metadata.json`
+├── `settings.gradle.kts`
+```
 
+</div>
 
-1. Open Android Studio
-2. Select **Open** and choose the directory containing this project
-3. Allow Android Studio to fix any incompatibilities as it imports the project.
-4. Create a file named `.env` in the project directory and set `GEMINI_API_KEY` in that file to your Gemini API key (see `.env.example` for an example)
-5. Remove this line from the app's `build.gradle.kts` file: `signingConfig = signingConfigs.getByName("debugConfig")`
-6. Run the app on an emulator or physical device
-7. If you have already published your app in AI Studio, please [request upload key reset](https://support.google.com/googleplay/android-developer/answer/9842756#zippy=%2Crequest-an-upload-key-reset) in Google Play Console.
+## دیاگرام معماری
+
+<div dir="ltr">
+
+```mermaid
+flowchart LR
+  A[ورودی کاربر] --> B[لایه رابط]
+  B --> C[لایه منطق]
+  C --> D[لایه داده]
+  D --> E[خروجی]
+```
+
+</div>
+
+## نقشه راه
+
+- [x] مستندسازی استاندارد
+- [x] انتشار نسخه پایدار
+- [ ] بهبود عملکرد و تستهای خودکار
+- [ ] افزودن نمونههای کاربردی بیشتر
+
+## مشارکت
+
+برای مشارکت، ابتدا یک Issue بسازید یا از میان Issueهای موجود یکی را انتخاب کنید. سپس تغییرات خود را در شاخهای جداگانه ارسال و با الگوی Pull Request تکمیل کنید.
+
+## سوالات متداول
+
+<details>
+<summary>چگونه پروژه را اجرا کنم؟</summary>
+
+مراحل بخش «شروع سریع» را دنبال کنید و در صورت نیاز فایل متغیرهای محیطی را از الگوی موجود بسازید.
+</details>
+
+<details>
+<summary>آیا نیاز به اتصال اینترنت است؟</summary>
+
+بسته به قابلیتهای مورد استفاده، برخی بخشها ممکن است نیاز به اتصال داشته باشند.
+</details>
+
+## منابع
+
+- مستندات فناوریهای بهکاررفته
+- کتابخانههای متنباز معرفیشده در فایلهای وابستگی
+- سایر پروژهها: [aref-blubank](https://github.com/arefkyanmehr1/aref-blubank)، [JARVIS](https://github.com/arefkyanmehr1/JARVIS)، [notifaref-project](https://github.com/arefkyanmehr1/notifaref-project)
+
+</div>
