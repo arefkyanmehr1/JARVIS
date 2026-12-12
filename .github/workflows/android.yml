@@ -15,6 +15,9 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.3.1'
+      - name: Restore stable signing key
+        run: echo "${{ secrets.KEYSTORE_B64 }}" | base64 -d > debug.keystore
+
       - name: Build debug APK
         run: gradle assembleDebug --no-daemon
       - name: Run unit tests
