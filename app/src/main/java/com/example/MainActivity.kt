@@ -206,7 +206,7 @@ fun JarvisMainTopBar(
                     JarvisLogoMark(
                         modifier = Modifier.size(38.dp),
                         size = 38.dp,
-                        animateLights = false,
+                        
                         showBackdrop = true
                     )
 
