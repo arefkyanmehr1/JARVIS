@@ -152,11 +152,11 @@ class SettingsRepository(private val appSettingDao: AppSettingDao) {
     }
 
     suspend fun getThemeMode(): String {
-        return appSettingDao.getSetting(KEY_THEME_MODE) ?: "DARK"
+        return appSettingDao.getSetting(KEY_THEME_MODE) ?: "LIGHT"
     }
 
     fun observeThemeMode(): Flow<String> =
-        appSettingDao.observeSetting(KEY_THEME_MODE).map { it ?: "DARK" }
+        appSettingDao.observeSetting(KEY_THEME_MODE).map { it ?: "LIGHT" }
 
     suspend fun setThemeMode(mode: String) {
         appSettingDao.setSetting(AppSettingEntity(KEY_THEME_MODE, mode))

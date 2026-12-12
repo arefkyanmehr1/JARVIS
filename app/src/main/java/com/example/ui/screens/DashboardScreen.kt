@@ -65,7 +65,7 @@ import com.example.ui.navigation.MainTab
 import com.example.ui.navigation.SubScreen
 import com.example.ui.theme.JarvisAmber
 import com.example.ui.theme.JarvisAccent
-import com.example.ui.theme.JarvisEmerald
+import com.example.ui.theme.JarvisGold
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -163,7 +163,7 @@ fun DashboardScreen(
                                 text = if (isAutoReplyOn) "پاسخ خودکار فعال" else "پاسخ خودکار غیرفعال",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Medium,
-                                color = if (isAutoReplyOn) JarvisEmerald else MaterialTheme.colorScheme.onSurfaceVariant
+                                color = if (isAutoReplyOn) JarvisGold else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Surface(
@@ -376,7 +376,7 @@ fun DashboardScreen(
             MetricHudBox(
                 title = "پاسخ‌های AI",
                 value = todayAiReplies.toString(),
-                accentColor = JarvisEmerald,
+                accentColor = JarvisGold,
                 modifier = Modifier.weight(1f)
             )
             MetricHudBox(
@@ -584,7 +584,7 @@ fun QuickActionTile(
 @Composable
 fun ActivityLogItem(log: ActivityLogEntity) {
     val statusColor = when (log.status) {
-        "SUCCESS" -> JarvisEmerald
+        "SUCCESS" -> JarvisGold
         "FAILED" -> MaterialTheme.colorScheme.error
         "WARNING" -> JarvisAmber
         else -> MaterialTheme.colorScheme.primary

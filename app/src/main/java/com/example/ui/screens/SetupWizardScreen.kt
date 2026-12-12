@@ -56,7 +56,7 @@ import com.example.ui.components.JarvisHudCard
 import com.example.ui.components.StatusBadge
 import com.example.ui.theme.JarvisAmber
 import com.example.ui.theme.JarvisAccent
-import com.example.ui.theme.JarvisEmerald
+import com.example.ui.theme.JarvisGold
 
 @Composable
 fun SetupWizardScreen(
@@ -225,9 +225,9 @@ fun SetupWizardScreen(
                             text = "${apiKeys.size} کلید API فعال در سیستم موجود است.",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
-                            color = JarvisEmerald
+                            color = JarvisGold
                         )
-                        StatusBadge(text = "متصل", color = JarvisEmerald)
+                        StatusBadge(text = "متصل", color = JarvisGold)
                     }
                 } else {
                     Text(
@@ -272,7 +272,7 @@ fun SetupWizardScreen(
         // Step 4: Finish Action
         Button(
             onClick = { viewModel.navigateBack() },
-            colors = ButtonDefaults.buttonColors(containerColor = JarvisEmerald, contentColor = Color.White),
+            colors = ButtonDefaults.buttonColors(containerColor = JarvisGold, contentColor = Color.White),
             shape = RoundedCornerShape(12.dp),
             modifier = Modifier
                 .fillMaxWidth()
@@ -298,7 +298,7 @@ fun PermissionStatusRow(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(10.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, if (isGranted) JarvisEmerald.copy(alpha = 0.4f) else JarvisAmber.copy(alpha = 0.4f))
+        border = BorderStroke(1.dp, if (isGranted) JarvisGold.copy(alpha = 0.4f) else JarvisAmber.copy(alpha = 0.4f))
     ) {
         Row(
             modifier = Modifier.padding(12.dp),
@@ -312,7 +312,7 @@ fun PermissionStatusRow(
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = if (isGranted) JarvisEmerald else JarvisAmber,
+                    tint = if (isGranted) JarvisGold else JarvisAmber,
                     modifier = Modifier.size(20.dp)
                 )
 
@@ -335,7 +335,7 @@ fun PermissionStatusRow(
 
             StatusBadge(
                 text = if (isGranted) "مجاز" else "نیاز به دسترسی",
-                color = if (isGranted) JarvisEmerald else JarvisAmber
+                color = if (isGranted) JarvisGold else JarvisAmber
             )
         }
     }

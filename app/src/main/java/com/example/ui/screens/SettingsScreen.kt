@@ -74,7 +74,7 @@ import androidx.compose.ui.unit.sp
 import com.example.ui.JarvisViewModel
 import com.example.ui.navigation.SubScreen
 import com.example.ui.theme.JarvisAccent
-import com.example.ui.theme.JarvisEmerald
+import com.example.ui.theme.JarvisGold
 
 @Composable
 fun SettingsScreen(viewModel: JarvisViewModel) {
@@ -958,7 +958,7 @@ fun SettingsScreen(viewModel: JarvisViewModel) {
                         Text(
                             text = relayHealthStatus ?: "",
                             fontSize = 10.sp,
-                            color = if (relayHealthStatus?.contains("موفق") == true) JarvisEmerald else MaterialTheme.colorScheme.error,
+                            color = if (relayHealthStatus?.contains("موفق") == true) JarvisGold else MaterialTheme.colorScheme.error,
                             modifier = Modifier.clickable { viewModel.clearRelayHealthStatus() }
                         )
                     }

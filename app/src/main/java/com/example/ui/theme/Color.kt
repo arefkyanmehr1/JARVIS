@@ -30,7 +30,6 @@ val JarvisSurfaceDark = Color(0xFF1C171A)
 val JarvisSurfaceElevated = Color(0xFF2A2226)
 val JarvisBorderSubtle = Color(0xFF3A2E32)
 val JarvisBorderHighlight = Color(0xFF5A3F36)
-val JarvisEmerald = Color(0xFF34D399)
 val JarvisAmber = JarvisGold
 val JarvisCrimson = JarvisRedBright
 

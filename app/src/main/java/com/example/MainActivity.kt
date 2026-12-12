@@ -77,7 +77,7 @@ class MainActivity : ComponentActivity() {
             val isDark = when (themeMode) {
                 "LIGHT" -> false
                 "DARK" -> true
-                else -> androidx.compose.foundation.isSystemInDarkTheme()
+                else -> false
             }
             JarvisTheme(darkTheme = isDark) {
                 JarvisMainApp(viewModel = viewModel)
@@ -206,7 +206,7 @@ fun JarvisMainTopBar(
                     JarvisLogoMark(
                         modifier = Modifier.size(38.dp),
                         size = 38.dp,
-                        animateLights = true,
+                        animateLights = false,
                         showBackdrop = true
                     )
 

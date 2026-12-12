@@ -53,7 +53,7 @@ import com.example.ui.components.EmptyStateView
 import com.example.ui.components.JarvisHudCard
 import com.example.ui.components.StatusBadge
 import com.example.ui.theme.JarvisAccent
-import com.example.ui.theme.JarvisEmerald
+import com.example.ui.theme.JarvisGold
 
 @Composable
 fun MemoryManagerScreen(viewModel: JarvisViewModel) {
@@ -108,12 +108,12 @@ fun MemoryManagerScreen(viewModel: JarvisViewModel) {
             Spacer(modifier = Modifier.height(8.dp))
 
             // Compact Explanation HUD Card
-            JarvisHudCard(borderColor = JarvisEmerald.copy(alpha = 0.5f)) {
+            JarvisHudCard(borderColor = JarvisGold.copy(alpha = 0.5f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         imageVector = Icons.Filled.Memory,
                         contentDescription = null,
-                        tint = JarvisEmerald,
+                        tint = JarvisGold,
                         modifier = Modifier.size(20.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
@@ -237,7 +237,7 @@ fun MemoryItemCard(
                     Spacer(modifier = Modifier.width(6.dp))
                     StatusBadge(
                         text = if (memory.type == "LONG_TERM") "دائم" else "کوتاه‌مدت",
-                        color = if (memory.type == "LONG_TERM") JarvisAccent else JarvisEmerald
+                        color = if (memory.type == "LONG_TERM") JarvisAccent else JarvisGold
                     )
                 }
 

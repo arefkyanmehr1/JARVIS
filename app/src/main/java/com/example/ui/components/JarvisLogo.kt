@@ -1,15 +1,8 @@
 package com.example.ui.components
 
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -36,20 +29,9 @@ import com.example.ui.theme.JarvisRedDark
 fun JarvisLogoMark(
     modifier: Modifier = Modifier,
     size: Dp = 40.dp,
-    animateLights: Boolean = true,
+    animateLights: Boolean = false,
     showBackdrop: Boolean = false
 ) {
-    val transition = rememberInfiniteTransition(label = "jarvis_logo_lights")
-    val pulse by transition.animateFloat(
-        initialValue = 0.45f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(900, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "light_pulse"
-    )
-
     Canvas(modifier = modifier.size(size)) {
         val w = size.toPx()
         val h = w
@@ -128,9 +110,9 @@ fun JarvisLogoMark(
         val lightY = h * 0.49f
         for (i in 0..2) {
             val x = w * (0.36f + i * 0.14f)
-            val alpha = if (animateLights) pulse else 1f
+            val alpha = 1f
             drawCircle(
-                color = JarvisGoldLight.copy(alpha = 0.22f * alpha),
+                color = JarvisGoldLight.copy(alpha = 0.22f),
                 radius = w * 0.075f,
                 center = Offset(x, lightY)
             )
@@ -147,7 +129,7 @@ fun JarvisLogoMark(
 
         // Neon HUD glint
         drawLine(
-            color = JarvisCyan.copy(alpha = if (animateLights) pulse else 0.7f),
+            color = JarvisCyan.copy(alpha = 0.7f),
             start = Offset(w * 0.18f, h * 0.72f),
             end = Offset(w * 0.56f, h * 0.78f),
             strokeWidth = w * 0.012f

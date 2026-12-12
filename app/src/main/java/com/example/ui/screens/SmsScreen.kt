@@ -66,7 +66,7 @@ import com.example.ui.components.EmptyStateView
 import com.example.ui.components.StatusBadge
 import com.example.ui.components.ThinkingLiveCard
 import com.example.ui.theme.JarvisAccent
-import com.example.ui.theme.JarvisEmerald
+import com.example.ui.theme.JarvisGold
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -320,7 +320,7 @@ fun SmsItemCard(
 
     val statusColor = when {
         isAi -> JarvisAccent
-        isIncoming -> JarvisEmerald
+        isIncoming -> JarvisGold
         else -> MaterialTheme.colorScheme.secondary
     }
 

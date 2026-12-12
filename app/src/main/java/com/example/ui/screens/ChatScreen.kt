@@ -70,7 +70,7 @@ import com.example.data.local.entity.ChatMessageEntity
 import com.example.ui.JarvisViewModel
 import com.example.ui.components.EmptyStateView
 import com.example.ui.theme.JarvisAccent
-import com.example.ui.theme.JarvisEmerald
+import com.example.ui.theme.JarvisGold
 
 @Composable
 fun ChatScreen(viewModel: JarvisViewModel) {
@@ -183,8 +183,8 @@ fun ChatScreen(viewModel: JarvisViewModel) {
                     .fillMaxWidth()
                     .padding(horizontal = 14.dp, vertical = 4.dp),
                 shape = RoundedCornerShape(8.dp),
-                color = JarvisEmerald.copy(alpha = 0.12f),
-                border = BorderStroke(1.dp, JarvisEmerald.copy(alpha = 0.4f))
+                color = JarvisGold.copy(alpha = 0.12f),
+                border = BorderStroke(1.dp, JarvisGold.copy(alpha = 0.4f))
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -198,7 +198,7 @@ fun ChatScreen(viewModel: JarvisViewModel) {
                         Icon(
                             imageVector = Icons.Filled.AutoAwesome,
                             contentDescription = null,
-                            tint = JarvisEmerald,
+                            tint = JarvisGold,
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))

@@ -58,7 +58,7 @@ import com.example.ui.components.EmptyStateView
 import com.example.ui.components.JarvisHudCard
 import com.example.ui.components.StatusBadge
 import com.example.ui.theme.JarvisAccent
-import com.example.ui.theme.JarvisEmerald
+import com.example.ui.theme.JarvisGold
 
 @Composable
 fun ApiManagerScreen(viewModel: JarvisViewModel) {
@@ -192,7 +192,7 @@ fun ApiManagerScreen(viewModel: JarvisViewModel) {
                             Text(
                                 text = relayHealthStatus ?: "",
                                 fontSize = 10.sp,
-                                color = if (relayHealthStatus?.contains("موفق") == true) JarvisEmerald else MaterialTheme.colorScheme.error
+                                color = if (relayHealthStatus?.contains("موفق") == true) JarvisGold else MaterialTheme.colorScheme.error
                             )
                         }
                     }
@@ -394,7 +394,7 @@ fun ApiKeyItemCard(
                 Text(
                     text = "موفق: ${keyEntity.successCount}",
                     fontSize = 11.sp,
-                    color = JarvisEmerald,
+                    color = JarvisGold,
                     fontWeight = FontWeight.Bold
                 )
                 Text(

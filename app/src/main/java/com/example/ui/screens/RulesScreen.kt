@@ -55,7 +55,7 @@ import com.example.ui.components.EmptyStateView
 import com.example.ui.components.StatusBadge
 import com.example.ui.theme.JarvisAmber
 import com.example.ui.theme.JarvisAccent
-import com.example.ui.theme.JarvisEmerald
+import com.example.ui.theme.JarvisGold
 
 @Composable
 fun RulesScreen(viewModel: JarvisViewModel) {
@@ -94,7 +94,7 @@ fun RulesScreen(viewModel: JarvisViewModel) {
 
                 StatusBadge(
                     text = "${rules.count { it.isEnabled }} فعال",
-                    color = JarvisEmerald
+                    color = JarvisGold
                 )
             }
 
@@ -186,7 +186,7 @@ fun RuleItemCard(
 ) {
     val actionColor = when (rule.actionType) {
         "AUTO_REPLY" -> JarvisAccent
-        "FIXED_REPLY" -> JarvisEmerald
+        "FIXED_REPLY" -> JarvisGold
         "IGNORE" -> JarvisAmber
         "BLOCK" -> MaterialTheme.colorScheme.error
         else -> MaterialTheme.colorScheme.primary

@@ -45,7 +45,7 @@ import com.example.ui.components.EmptyStateView
 import com.example.ui.components.StatusBadge
 import com.example.ui.theme.JarvisAmber
 import com.example.ui.theme.JarvisAccent
-import com.example.ui.theme.JarvisEmerald
+import com.example.ui.theme.JarvisGold
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -187,7 +187,7 @@ fun ActivityLogsScreen(viewModel: JarvisViewModel) {
 @Composable
 fun FullActivityLogCard(log: ActivityLogEntity) {
     val statusColor = when (log.status) {
-        "SUCCESS" -> JarvisEmerald
+        "SUCCESS" -> JarvisGold
         "FAILED" -> MaterialTheme.colorScheme.error
         "WARNING" -> JarvisAmber
         else -> MaterialTheme.colorScheme.primary

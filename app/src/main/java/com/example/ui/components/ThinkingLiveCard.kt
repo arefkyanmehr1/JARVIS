@@ -46,7 +46,7 @@ import androidx.compose.ui.unit.sp
 import com.example.service.AiAnalysisState
 import com.example.ui.theme.JarvisAmber
 import com.example.ui.theme.JarvisAccent
-import com.example.ui.theme.JarvisEmerald
+import com.example.ui.theme.JarvisGold
 
 @Composable
 fun ThinkingLiveCard(
@@ -132,8 +132,8 @@ fun ThinkingLiveCard(
 
                         Surface(
                             shape = RoundedCornerShape(6.dp),
-                            color = JarvisEmerald.copy(alpha = 0.15f),
-                            border = BorderStroke(0.8.dp, JarvisEmerald.copy(alpha = 0.6f))
+                            color = JarvisGold.copy(alpha = 0.15f),
+                            border = BorderStroke(0.8.dp, JarvisGold.copy(alpha = 0.6f))
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
@@ -142,7 +142,7 @@ fun ThinkingLiveCard(
                                 Icon(
                                     imageVector = Icons.Filled.HourglassTop,
                                     contentDescription = null,
-                                    tint = JarvisEmerald,
+                                    tint = JarvisGold,
                                     modifier = Modifier.size(12.dp)
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
@@ -150,7 +150,7 @@ fun ThinkingLiveCard(
                                     text = "ارسال در $countdownFormatted",
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = JarvisEmerald
+                                    color = JarvisGold
                                 )
                             }
                         }
@@ -249,15 +249,15 @@ fun ThinkingLiveCard(
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(8.dp),
-                        color = JarvisEmerald.copy(alpha = 0.08f),
-                        border = BorderStroke(0.8.dp, JarvisEmerald.copy(alpha = 0.4f))
+                        color = JarvisGold.copy(alpha = 0.08f),
+                        border = BorderStroke(0.8.dp, JarvisGold.copy(alpha = 0.4f))
                     ) {
                         Column(modifier = Modifier.padding(8.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(
                                     imageVector = Icons.Filled.Schedule,
                                     contentDescription = null,
-                                    tint = JarvisEmerald,
+                                    tint = JarvisGold,
                                     modifier = Modifier.size(13.dp)
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
@@ -270,7 +270,7 @@ fun ThinkingLiveCard(
                                     text = timeText,
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = JarvisEmerald
+                                    color = JarvisGold
                                 )
                             }
                             Spacer(modifier = Modifier.height(3.dp))
