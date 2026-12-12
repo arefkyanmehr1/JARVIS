@@ -55,7 +55,7 @@ import com.example.ui.JarvisViewModel
 import com.example.ui.components.JarvisHudCard
 import com.example.ui.components.StatusBadge
 import com.example.ui.theme.JarvisAmber
-import com.example.ui.theme.JarvisCyan
+import com.example.ui.theme.JarvisAccent
 import com.example.ui.theme.JarvisEmerald
 
 @Composable
@@ -105,16 +105,16 @@ fun SetupWizardScreen(
         Spacer(modifier = Modifier.height(16.dp))
 
         // Step 1: Intro Card
-        JarvisHudCard(borderColor = JarvisCyan) {
+        JarvisHudCard(borderColor = JarvisAccent) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     modifier = Modifier
                         .size(44.dp)
                         .clip(CircleShape)
-                        .background(JarvisCyan.copy(alpha = 0.2f)),
+                        .background(JarvisAccent.copy(alpha = 0.2f)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(imageVector = Icons.Filled.Psychology, contentDescription = null, tint = JarvisCyan)
+                    Icon(imageVector = Icons.Filled.Psychology, contentDescription = null, tint = JarvisAccent)
                 }
 
                 Spacer(modifier = Modifier.width(12.dp))
@@ -186,7 +186,7 @@ fun SetupWizardScreen(
             Spacer(modifier = Modifier.height(10.dp))
             Button(
                 onClick = onRequestPermissions,
-                colors = ButtonDefaults.buttonColors(containerColor = JarvisCyan, contentColor = Color(0xFF00363D)),
+                colors = ButtonDefaults.buttonColors(containerColor = JarvisAccent, contentColor = Color(0xFF00363D)),
                 shape = RoundedCornerShape(10.dp),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -257,7 +257,7 @@ fun SetupWizardScreen(
                             }
                         },
                         enabled = quickApiKey.isNotBlank(),
-                        colors = ButtonDefaults.buttonColors(containerColor = JarvisCyan, contentColor = Color(0xFF00363D)),
+                        colors = ButtonDefaults.buttonColors(containerColor = JarvisAccent, contentColor = Color(0xFF00363D)),
                         shape = RoundedCornerShape(8.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {

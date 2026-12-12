@@ -69,7 +69,7 @@ import androidx.compose.ui.unit.sp
 import com.example.data.local.entity.ChatMessageEntity
 import com.example.ui.JarvisViewModel
 import com.example.ui.components.EmptyStateView
-import com.example.ui.theme.JarvisCyan
+import com.example.ui.theme.JarvisAccent
 import com.example.ui.theme.JarvisEmerald
 
 @Composable
@@ -111,13 +111,13 @@ fun ChatScreen(viewModel: JarvisViewModel) {
                     modifier = Modifier
                         .size(32.dp)
                         .clip(CircleShape)
-                        .background(JarvisCyan.copy(alpha = 0.15f)),
+                        .background(JarvisAccent.copy(alpha = 0.15f)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Filled.Psychology,
                         contentDescription = null,
-                        tint = JarvisCyan,
+                        tint = JarvisAccent,
                         modifier = Modifier.size(18.dp)
                     )
                 }
@@ -149,7 +149,7 @@ fun ChatScreen(viewModel: JarvisViewModel) {
                     Icon(
                         imageVector = Icons.Filled.School,
                         contentDescription = "تربیت هوش مصنوعی",
-                        tint = JarvisCyan,
+                        tint = JarvisAccent,
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -253,7 +253,7 @@ fun ChatScreen(viewModel: JarvisViewModel) {
                         Icon(
                             imageVector = Icons.Filled.ModelTraining,
                             contentDescription = null,
-                            tint = JarvisCyan,
+                            tint = JarvisAccent,
                             modifier = Modifier.size(12.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
@@ -311,13 +311,13 @@ fun ChatScreen(viewModel: JarvisViewModel) {
                             CircularProgressIndicator(
                                 modifier = Modifier.size(14.dp),
                                 strokeWidth = 1.8.dp,
-                                color = JarvisCyan
+                                color = JarvisAccent
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = "در حال تحلیل و به خاطرسپاری...",
                                 fontSize = 11.sp,
-                                color = JarvisCyan
+                                color = JarvisAccent
                             )
                         }
                     }
@@ -349,7 +349,7 @@ fun ChatScreen(viewModel: JarvisViewModel) {
                     maxLines = 3,
                     textStyle = androidx.compose.ui.text.TextStyle(fontSize = 12.sp, lineHeight = 18.sp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = JarvisCyan,
+                        focusedBorderColor = JarvisAccent,
                         unfocusedBorderColor = MaterialTheme.colorScheme.outline
                     )
                 )
@@ -369,7 +369,7 @@ fun ChatScreen(viewModel: JarvisViewModel) {
                         .size(42.dp)
                         .clip(CircleShape)
                         .background(
-                            if (textInput.isNotBlank() && !isGenerating) JarvisCyan
+                            if (textInput.isNotBlank() && !isGenerating) JarvisAccent
                             else MaterialTheme.colorScheme.surfaceVariant
                         )
                         .testTag("send_chat_message_button")
@@ -394,7 +394,7 @@ fun ChatScreen(viewModel: JarvisViewModel) {
             onDismissRequest = { showTrainDialog = false },
             title = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(imageVector = Icons.Filled.School, contentDescription = null, tint = JarvisCyan, modifier = Modifier.size(20.dp))
+                    Icon(imageVector = Icons.Filled.School, contentDescription = null, tint = JarvisAccent, modifier = Modifier.size(20.dp))
                     Spacer(modifier = Modifier.width(8.dp))
                     Text("تربیت مستقیم شخصیت هوش مصنوعی", fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 }
@@ -436,7 +436,7 @@ fun ChatScreen(viewModel: JarvisViewModel) {
                             Toast.makeText(context, "در مغز هوش مصنوعی ثبت شد!", Toast.LENGTH_SHORT).show()
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = JarvisCyan, contentColor = Color(0xFF00363D)),
+                    colors = ButtonDefaults.buttonColors(containerColor = JarvisAccent, contentColor = Color(0xFF00363D)),
                     shape = RoundedCornerShape(8.dp),
                     enabled = ruleContent.isNotBlank()
                 ) {
@@ -478,7 +478,7 @@ fun ChatMessageBubble(
     val borderColor = when {
         isUser -> MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
         isError -> MaterialTheme.colorScheme.error.copy(alpha = 0.45f)
-        else -> JarvisCyan.copy(alpha = 0.25f)
+        else -> JarvisAccent.copy(alpha = 0.25f)
     }
 
     Column(
@@ -506,7 +506,7 @@ fun ChatMessageBubble(
                         text = if (isUser) "شما" else "پاسخ‌یار من",
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
-                        color = if (isUser) MaterialTheme.colorScheme.primary else JarvisCyan
+                        color = if (isUser) MaterialTheme.colorScheme.primary else JarvisAccent
                     )
 
                     if (!isUser) {

@@ -44,7 +44,7 @@ import com.example.ui.JarvisViewModel
 import com.example.ui.components.EmptyStateView
 import com.example.ui.components.StatusBadge
 import com.example.ui.theme.JarvisAmber
-import com.example.ui.theme.JarvisCyan
+import com.example.ui.theme.JarvisAccent
 import com.example.ui.theme.JarvisEmerald
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -144,7 +144,7 @@ fun ActivityLogsScreen(viewModel: JarvisViewModel) {
                         border = FilterChipDefaults.filterChipBorder(
                             enabled = true,
                             selected = activeFilter == type,
-                            borderColor = if (activeFilter == type) JarvisCyan else MaterialTheme.colorScheme.outline
+                            borderColor = if (activeFilter == type) JarvisAccent else MaterialTheme.colorScheme.outline
                         )
                     )
                 }

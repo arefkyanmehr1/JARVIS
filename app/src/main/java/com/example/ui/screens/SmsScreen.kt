@@ -65,7 +65,7 @@ import com.example.ui.JarvisViewModel
 import com.example.ui.components.EmptyStateView
 import com.example.ui.components.StatusBadge
 import com.example.ui.components.ThinkingLiveCard
-import com.example.ui.theme.JarvisCyan
+import com.example.ui.theme.JarvisAccent
 import com.example.ui.theme.JarvisEmerald
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -115,7 +115,7 @@ fun SmsScreen(viewModel: JarvisViewModel) {
                     singleLine = true,
                     textStyle = androidx.compose.ui.text.TextStyle(fontSize = 12.sp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = JarvisCyan,
+                        focusedBorderColor = JarvisAccent,
                         unfocusedBorderColor = MaterialTheme.colorScheme.outline
                     )
                 )
@@ -240,7 +240,7 @@ fun SmsScreen(viewModel: JarvisViewModel) {
         // Floating Action Button to Send Manual SMS
         FloatingActionButton(
             onClick = { showSendDialog = true },
-            containerColor = JarvisCyan,
+            containerColor = JarvisAccent,
             contentColor = Color(0xFF00363D),
             modifier = Modifier
                 .align(Alignment.BottomStart)
@@ -276,7 +276,7 @@ fun SmsScreen(viewModel: JarvisViewModel) {
             confirmButton = {
                 Button(
                     onClick = { showAiGeneratingDialog = false },
-                    colors = ButtonDefaults.buttonColors(containerColor = JarvisCyan, contentColor = Color(0xFF00363D)),
+                    colors = ButtonDefaults.buttonColors(containerColor = JarvisAccent, contentColor = Color(0xFF00363D)),
                     shape = RoundedCornerShape(8.dp)
                 ) {
                     Text("بستن", fontSize = 11.sp, fontWeight = FontWeight.Bold)
@@ -303,7 +303,7 @@ fun SmsFilterChip(
         border = FilterChipDefaults.filterChipBorder(
             enabled = true,
             selected = selected,
-            borderColor = if (selected) JarvisCyan else MaterialTheme.colorScheme.outline
+            borderColor = if (selected) JarvisAccent else MaterialTheme.colorScheme.outline
         )
     )
 }
@@ -319,7 +319,7 @@ fun SmsItemCard(
     val isAi = message.isAiReply
 
     val statusColor = when {
-        isAi -> JarvisCyan
+        isAi -> JarvisAccent
         isIncoming -> JarvisEmerald
         else -> MaterialTheme.colorScheme.secondary
     }
@@ -340,7 +340,7 @@ fun SmsItemCard(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(
             0.8.dp,
-            if (isAi) JarvisCyan.copy(alpha = 0.4f) else MaterialTheme.colorScheme.outline
+            if (isAi) JarvisAccent.copy(alpha = 0.4f) else MaterialTheme.colorScheme.outline
         )
     ) {
         Column(modifier = Modifier.padding(10.dp)) {
@@ -405,16 +405,16 @@ fun SmsItemCard(
                         onClick = onTriggerAiReply,
                         shape = RoundedCornerShape(6.dp),
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                        border = BorderStroke(0.8.dp, JarvisCyan)
+                        border = BorderStroke(0.8.dp, JarvisAccent)
                     ) {
                         Icon(
                             imageVector = Icons.Filled.AutoAwesome,
                             contentDescription = null,
-                            tint = JarvisCyan,
+                            tint = JarvisAccent,
                             modifier = Modifier.size(14.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("ارسال پاسخ با هوش مصنوعی", fontSize = 10.sp, color = JarvisCyan, fontWeight = FontWeight.Bold)
+                        Text("ارسال پاسخ با هوش مصنوعی", fontSize = 10.sp, color = JarvisAccent, fontWeight = FontWeight.Bold)
                     }
                     Spacer(modifier = Modifier.width(6.dp))
                 }
@@ -481,7 +481,7 @@ fun SendSmsDialog(
             Button(
                 onClick = { onSend(phone, text) },
                 enabled = phone.isNotBlank() && text.isNotBlank(),
-                colors = ButtonDefaults.buttonColors(containerColor = JarvisCyan, contentColor = Color(0xFF00363D)),
+                colors = ButtonDefaults.buttonColors(containerColor = JarvisAccent, contentColor = Color(0xFF00363D)),
                 shape = RoundedCornerShape(8.dp)
             ) {
                 Text("ارسال", fontSize = 11.sp, fontWeight = FontWeight.Bold)

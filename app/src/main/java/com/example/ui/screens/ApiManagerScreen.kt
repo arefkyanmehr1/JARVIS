@@ -57,7 +57,7 @@ import com.example.ui.JarvisViewModel
 import com.example.ui.components.EmptyStateView
 import com.example.ui.components.JarvisHudCard
 import com.example.ui.components.StatusBadge
-import com.example.ui.theme.JarvisCyan
+import com.example.ui.theme.JarvisAccent
 import com.example.ui.theme.JarvisEmerald
 
 @Composable
@@ -111,7 +111,7 @@ fun ApiManagerScreen(viewModel: JarvisViewModel) {
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)),
-                border = BorderStroke(1.dp, if (isRelayEnabled) JarvisCyan.copy(alpha = 0.8f) else MaterialTheme.colorScheme.outline)
+                border = BorderStroke(1.dp, if (isRelayEnabled) JarvisAccent.copy(alpha = 0.8f) else MaterialTheme.colorScheme.outline)
             ) {
                 Column(modifier = Modifier.padding(12.dp)) {
                     Row(
@@ -126,7 +126,7 @@ fun ApiManagerScreen(viewModel: JarvisViewModel) {
                             Icon(
                                 imageVector = Icons.Filled.Router,
                                 contentDescription = null,
-                                tint = if (isRelayEnabled) JarvisCyan else MaterialTheme.colorScheme.onSurfaceVariant,
+                                tint = if (isRelayEnabled) JarvisAccent else MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(20.dp)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
@@ -140,7 +140,7 @@ fun ApiManagerScreen(viewModel: JarvisViewModel) {
                                 Text(
                                     text = if (isRelayEnabled) "اتصال مستقیم از طریق هاست ($relayUrl)" else "غیرفعال (اتصال مستقیم به گوگل)",
                                     fontSize = 10.sp,
-                                    color = if (isRelayEnabled) JarvisCyan else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = if (isRelayEnabled) JarvisAccent else MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1
                                 )
                             }
@@ -149,8 +149,8 @@ fun ApiManagerScreen(viewModel: JarvisViewModel) {
                             checked = isRelayEnabled,
                             onCheckedChange = { viewModel.setGeminiRelayEnabled(it) },
                             colors = SwitchDefaults.colors(
-                                checkedThumbColor = JarvisCyan,
-                                checkedTrackColor = JarvisCyan.copy(alpha = 0.3f)
+                                checkedThumbColor = JarvisAccent,
+                                checkedTrackColor = JarvisAccent.copy(alpha = 0.3f)
                             )
                         )
                     }
@@ -175,14 +175,14 @@ fun ApiManagerScreen(viewModel: JarvisViewModel) {
                                 shape = RoundedCornerShape(8.dp),
                                 enabled = !isCheckingRelay,
                                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                                border = BorderStroke(1.dp, JarvisCyan)
+                                border = BorderStroke(1.dp, JarvisAccent)
                             ) {
                                 if (isCheckingRelay) {
-                                    CircularProgressIndicator(modifier = Modifier.size(12.dp), strokeWidth = 1.5.dp, color = JarvisCyan)
+                                    CircularProgressIndicator(modifier = Modifier.size(12.dp), strokeWidth = 1.5.dp, color = JarvisAccent)
                                 } else {
-                                    Icon(imageVector = Icons.Filled.NetworkCheck, contentDescription = null, tint = JarvisCyan, modifier = Modifier.size(14.dp))
+                                    Icon(imageVector = Icons.Filled.NetworkCheck, contentDescription = null, tint = JarvisAccent, modifier = Modifier.size(14.dp))
                                     Spacer(modifier = Modifier.width(4.dp))
-                                    Text("تست رله", fontSize = 10.sp, color = JarvisCyan)
+                                    Text("تست رله", fontSize = 10.sp, color = JarvisAccent)
                                 }
                             }
                         }
@@ -202,12 +202,12 @@ fun ApiManagerScreen(viewModel: JarvisViewModel) {
             Spacer(modifier = Modifier.height(12.dp))
 
             // Rotation Info Card
-            JarvisHudCard(borderColor = JarvisCyan.copy(alpha = 0.5f)) {
+            JarvisHudCard(borderColor = JarvisAccent.copy(alpha = 0.5f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         imageVector = Icons.Filled.Sync,
                         contentDescription = null,
-                        tint = JarvisCyan,
+                        tint = JarvisAccent,
                         modifier = Modifier.size(24.dp)
                     )
                     Spacer(modifier = Modifier.width(10.dp))
@@ -228,7 +228,7 @@ fun ApiManagerScreen(viewModel: JarvisViewModel) {
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                    border = BorderStroke(1.dp, JarvisCyan)
+                    border = BorderStroke(1.dp, JarvisAccent)
                 ) {
                     Row(
                         modifier = Modifier
@@ -301,7 +301,7 @@ fun ApiManagerScreen(viewModel: JarvisViewModel) {
 
         FloatingActionButton(
             onClick = { showAddDialog = true },
-            containerColor = JarvisCyan,
+            containerColor = JarvisAccent,
             contentColor = Color(0xFF00363D),
             modifier = Modifier
                 .align(Alignment.BottomStart)
@@ -338,7 +338,7 @@ fun ApiKeyItemCard(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(
             1.dp,
-            if (keyEntity.isEnabled) JarvisCyan.copy(alpha = 0.5f) else MaterialTheme.colorScheme.outline
+            if (keyEntity.isEnabled) JarvisAccent.copy(alpha = 0.5f) else MaterialTheme.colorScheme.outline
         )
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
@@ -359,7 +359,7 @@ fun ApiKeyItemCard(
                         keyEntity.isOpenAi() -> "ChatGPT / OpenAI" to Color(0xFF10A37F)
                         keyEntity.isAiml() -> "AIML API" to Color(0xFF9C27B0)
                         keyEntity.isGemini() -> "Gemini" to Color(0xFF4285F4)
-                        else -> "DeepSeek" to JarvisCyan
+                        else -> "DeepSeek" to JarvisAccent
                     }
                     StatusBadge(
                         text = badgeLabel,
@@ -372,7 +372,7 @@ fun ApiKeyItemCard(
                 Switch(
                     checked = keyEntity.isEnabled,
                     onCheckedChange = { onToggle() },
-                    colors = SwitchDefaults.colors(checkedThumbColor = JarvisCyan)
+                    colors = SwitchDefaults.colors(checkedThumbColor = JarvisAccent)
                 )
             }
 
@@ -430,16 +430,16 @@ fun ApiKeyItemCard(
                     onClick = onTest,
                     shape = RoundedCornerShape(8.dp),
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                    border = BorderStroke(1.dp, JarvisCyan)
+                    border = BorderStroke(1.dp, JarvisAccent)
                 ) {
                     Icon(
                         imageVector = Icons.Filled.NetworkCheck,
                         contentDescription = null,
-                        tint = JarvisCyan,
+                        tint = JarvisAccent,
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("تست اتصال", fontSize = 11.sp, color = JarvisCyan)
+                    Text("تست اتصال", fontSize = 11.sp, color = JarvisAccent)
                 }
 
                 Spacer(modifier = Modifier.width(8.dp))
@@ -577,14 +577,14 @@ fun AddApiKeyDialog(
                         OutlinedButton(
                             onClick = { provider = "DEEPSEEK" },
                             shape = RoundedCornerShape(8.dp),
-                            border = BorderStroke(1.dp, if (isDeepSeekSelected) JarvisCyan else MaterialTheme.colorScheme.outline),
+                            border = BorderStroke(1.dp, if (isDeepSeekSelected) JarvisAccent else MaterialTheme.colorScheme.outline),
                             modifier = Modifier.weight(1f)
                         ) {
                             Text(
                                 text = "DeepSeek",
                                 fontSize = 10.sp,
                                 fontWeight = if (isDeepSeekSelected) FontWeight.Bold else FontWeight.Normal,
-                                color = if (isDeepSeekSelected) JarvisCyan else MaterialTheme.colorScheme.onSurface
+                                color = if (isDeepSeekSelected) JarvisAccent else MaterialTheme.colorScheme.onSurface
                             )
                         }
                     }
@@ -595,7 +595,7 @@ fun AddApiKeyDialog(
             Button(
                 onClick = { onAdd(name, key, priority.toIntOrNull() ?: 1, provider) },
                 enabled = key.isNotBlank(),
-                colors = ButtonDefaults.buttonColors(containerColor = JarvisCyan, contentColor = Color(0xFF00363D))
+                colors = ButtonDefaults.buttonColors(containerColor = JarvisAccent, contentColor = Color(0xFF00363D))
             ) {
                 Text("افزودن")
             }

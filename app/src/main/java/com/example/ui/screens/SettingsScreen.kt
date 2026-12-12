@@ -73,7 +73,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.JarvisViewModel
 import com.example.ui.navigation.SubScreen
-import com.example.ui.theme.JarvisCyan
+import com.example.ui.theme.JarvisAccent
 import com.example.ui.theme.JarvisEmerald
 
 @Composable
@@ -130,7 +130,7 @@ fun SettingsScreen(viewModel: JarvisViewModel) {
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(10.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            border = BorderStroke(0.8.dp, if (savedStatus.isNotBlank()) JarvisCyan.copy(alpha = 0.6f) else MaterialTheme.colorScheme.outline)
+            border = BorderStroke(0.8.dp, if (savedStatus.isNotBlank()) JarvisAccent.copy(alpha = 0.6f) else MaterialTheme.colorScheme.outline)
         ) {
             Column(modifier = Modifier.padding(10.dp)) {
                 Row(
@@ -139,7 +139,7 @@ fun SettingsScreen(viewModel: JarvisViewModel) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(imageVector = Icons.Filled.AccessTime, contentDescription = null, tint = JarvisCyan, modifier = Modifier.size(16.dp))
+                        Icon(imageVector = Icons.Filled.AccessTime, contentDescription = null, tint = JarvisAccent, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = "وضعیت فعلی شما (برای پاسخگویی هوشمند)",
@@ -152,12 +152,12 @@ fun SettingsScreen(viewModel: JarvisViewModel) {
                     if (savedStatus.isNotBlank()) {
                         Surface(
                             shape = RoundedCornerShape(4.dp),
-                            color = JarvisCyan.copy(alpha = 0.15f)
+                            color = JarvisAccent.copy(alpha = 0.15f)
                         ) {
                             Text(
                                 text = "وضعیت فعال",
                                 fontSize = 9.sp,
-                                color = JarvisCyan,
+                                color = JarvisAccent,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                             )
@@ -186,7 +186,7 @@ fun SettingsScreen(viewModel: JarvisViewModel) {
                     maxLines = 4,
                     textStyle = androidx.compose.ui.text.TextStyle(fontSize = 11.sp, lineHeight = 17.sp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = JarvisCyan,
+                        focusedBorderColor = JarvisAccent,
                         unfocusedBorderColor = MaterialTheme.colorScheme.outline
                     )
                 )
@@ -233,7 +233,7 @@ fun SettingsScreen(viewModel: JarvisViewModel) {
                             viewModel.setCurrentStatus(statusDraft.trim())
                             Toast.makeText(context, "وضعیت با موفقیت ثبت شد", Toast.LENGTH_SHORT).show()
                         },
-                        colors = ButtonDefaults.buttonColors(containerColor = JarvisCyan, contentColor = Color(0xFF00363D)),
+                        colors = ButtonDefaults.buttonColors(containerColor = JarvisAccent, contentColor = Color(0xFF00363D)),
                         shape = RoundedCornerShape(6.dp),
                         enabled = statusDraft.isNotBlank()
                     ) {
@@ -280,7 +280,7 @@ fun SettingsScreen(viewModel: JarvisViewModel) {
                     singleLine = true,
                     textStyle = androidx.compose.ui.text.TextStyle(fontSize = 12.sp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = JarvisCyan,
+                        focusedBorderColor = JarvisAccent,
                         unfocusedBorderColor = MaterialTheme.colorScheme.outline
                     )
                 )
@@ -298,7 +298,7 @@ fun SettingsScreen(viewModel: JarvisViewModel) {
                     maxLines = 5,
                     textStyle = androidx.compose.ui.text.TextStyle(fontSize = 11.sp, lineHeight = 17.sp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = JarvisCyan,
+                        focusedBorderColor = JarvisAccent,
                         unfocusedBorderColor = MaterialTheme.colorScheme.outline
                     )
                 )
@@ -322,16 +322,16 @@ fun SettingsScreen(viewModel: JarvisViewModel) {
                         enabled = !isAnalyzingKnowledge
                     ) {
                         if (isAnalyzingKnowledge) {
-                            CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 1.5.dp, color = JarvisCyan)
+                            CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 1.5.dp, color = JarvisAccent)
                         } else {
-                            Icon(imageVector = Icons.Filled.Psychology, contentDescription = null, tint = JarvisCyan, modifier = Modifier.size(14.dp))
+                            Icon(imageVector = Icons.Filled.Psychology, contentDescription = null, tint = JarvisAccent, modifier = Modifier.size(14.dp))
                         }
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
                             text = if (isAnalyzingKnowledge) "در حال تحلیل ادراکی..." else "تحلیل و درک توسط هوش مصنوعی",
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
-                            color = JarvisCyan
+                            color = JarvisAccent
                         )
                     }
 
@@ -341,7 +341,7 @@ fun SettingsScreen(viewModel: JarvisViewModel) {
                             viewModel.setUserBio(bioDraft.trim())
                             Toast.makeText(context, "اطلاعات هویتی با موفقیت ذخیره شد", Toast.LENGTH_SHORT).show()
                         },
-                        colors = ButtonDefaults.buttonColors(containerColor = JarvisCyan, contentColor = Color(0xFF00363D)),
+                        colors = ButtonDefaults.buttonColors(containerColor = JarvisAccent, contentColor = Color(0xFF00363D)),
                         shape = RoundedCornerShape(6.dp)
                     ) {
                         Icon(imageVector = Icons.Filled.Save, contentDescription = null, modifier = Modifier.size(14.dp))
@@ -355,14 +355,14 @@ fun SettingsScreen(viewModel: JarvisViewModel) {
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(8.dp),
-                        color = JarvisCyan.copy(alpha = 0.08f),
-                        border = BorderStroke(0.6.dp, JarvisCyan.copy(alpha = 0.3f))
+                        color = JarvisAccent.copy(alpha = 0.08f),
+                        border = BorderStroke(0.6.dp, JarvisAccent.copy(alpha = 0.3f))
                     ) {
                         Row(
                             modifier = Modifier.padding(8.dp),
                             verticalAlignment = Alignment.Top
                         ) {
-                            Icon(imageVector = Icons.Filled.AutoAwesome, contentDescription = null, tint = JarvisCyan, modifier = Modifier.size(14.dp))
+                            Icon(imageVector = Icons.Filled.AutoAwesome, contentDescription = null, tint = JarvisAccent, modifier = Modifier.size(14.dp))
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = knowledgeFeedback ?: "",
@@ -394,7 +394,7 @@ fun SettingsScreen(viewModel: JarvisViewModel) {
         ) {
             Column(modifier = Modifier.padding(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(imageVector = Icons.Filled.HourglassTop, contentDescription = null, tint = JarvisCyan, modifier = Modifier.size(16.dp))
+                    Icon(imageVector = Icons.Filled.HourglassTop, contentDescription = null, tint = JarvisAccent, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = "مدت زمان تأخیر پیش از ارسال پیامک",
@@ -437,8 +437,8 @@ fun SettingsScreen(viewModel: JarvisViewModel) {
                                     Toast.makeText(context, "تأخیر به $label تنظیم شد", Toast.LENGTH_SHORT).show()
                                 },
                             shape = RoundedCornerShape(6.dp),
-                            color = if (isSelected) JarvisCyan.copy(alpha = 0.18f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-                            border = BorderStroke(0.8.dp, if (isSelected) JarvisCyan else Color.Transparent)
+                            color = if (isSelected) JarvisAccent.copy(alpha = 0.18f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                            border = BorderStroke(0.8.dp, if (isSelected) JarvisAccent else Color.Transparent)
                         ) {
                             Column(
                                 modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp),
@@ -448,7 +448,7 @@ fun SettingsScreen(viewModel: JarvisViewModel) {
                                     text = label,
                                     fontSize = 10.sp,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                    color = if (isSelected) JarvisCyan else MaterialTheme.colorScheme.onSurface,
+                                    color = if (isSelected) JarvisAccent else MaterialTheme.colorScheme.onSurface,
                                     textAlign = androidx.compose.ui.text.style.TextAlign.Center
                                 )
                             }
@@ -485,7 +485,7 @@ fun SettingsScreen(viewModel: JarvisViewModel) {
                         singleLine = true,
                         shape = RoundedCornerShape(8.dp),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = JarvisCyan,
+                            focusedBorderColor = JarvisAccent,
                             unfocusedBorderColor = MaterialTheme.colorScheme.outline
                         )
                     )
@@ -498,7 +498,7 @@ fun SettingsScreen(viewModel: JarvisViewModel) {
                             customDelayDraft = validMinutes.toString()
                             Toast.makeText(context, "تأخیر پاسخ به $validMinutes دقیقه تنظیم شد", Toast.LENGTH_SHORT).show()
                         },
-                        colors = ButtonDefaults.buttonColors(containerColor = JarvisCyan, contentColor = Color(0xFF00363D)),
+                        colors = ButtonDefaults.buttonColors(containerColor = JarvisAccent, contentColor = Color(0xFF00363D)),
                         shape = RoundedCornerShape(8.dp),
                         modifier = Modifier.testTag("save_custom_delay_btn")
                     ) {
@@ -547,8 +547,8 @@ fun SettingsScreen(viewModel: JarvisViewModel) {
                                 Toast.makeText(context, "پوسته به $modeTitle تغییر یافت", Toast.LENGTH_SHORT).show()
                             },
                         shape = RoundedCornerShape(6.dp),
-                        color = if (isSelected) JarvisCyan.copy(alpha = 0.15f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-                        border = BorderStroke(0.8.dp, if (isSelected) JarvisCyan else Color.Transparent)
+                        color = if (isSelected) JarvisAccent.copy(alpha = 0.15f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                        border = BorderStroke(0.8.dp, if (isSelected) JarvisAccent else Color.Transparent)
                     ) {
                         Row(
                             modifier = Modifier.padding(vertical = 6.dp, horizontal = 8.dp),
@@ -558,7 +558,7 @@ fun SettingsScreen(viewModel: JarvisViewModel) {
                             Icon(
                                 imageVector = modeIcon,
                                 contentDescription = null,
-                                tint = if (isSelected) JarvisCyan else MaterialTheme.colorScheme.onSurfaceVariant,
+                                tint = if (isSelected) JarvisAccent else MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(15.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
@@ -566,7 +566,7 @@ fun SettingsScreen(viewModel: JarvisViewModel) {
                                 text = modeTitle,
                                 fontSize = 11.sp,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                color = if (isSelected) JarvisCyan else MaterialTheme.colorScheme.onSurface
+                                color = if (isSelected) JarvisAccent else MaterialTheme.colorScheme.onSurface
                             )
                         }
                     }
@@ -609,8 +609,8 @@ fun SettingsScreen(viewModel: JarvisViewModel) {
                         .padding(vertical = 2.dp)
                         .clickable { viewModel.setSelectedSimId(-1) },
                     shape = RoundedCornerShape(6.dp),
-                    color = if (isAllSelected) JarvisCyan.copy(alpha = 0.15f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
-                    border = BorderStroke(0.8.dp, if (isAllSelected) JarvisCyan else Color.Transparent)
+                    color = if (isAllSelected) JarvisAccent.copy(alpha = 0.15f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
+                    border = BorderStroke(0.8.dp, if (isAllSelected) JarvisAccent else Color.Transparent)
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -621,7 +621,7 @@ fun SettingsScreen(viewModel: JarvisViewModel) {
                             Icon(
                                 imageVector = Icons.Filled.SimCard,
                                 contentDescription = null,
-                                tint = if (isAllSelected) JarvisCyan else MaterialTheme.colorScheme.onSurfaceVariant,
+                                tint = if (isAllSelected) JarvisAccent else MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(15.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
@@ -629,11 +629,11 @@ fun SettingsScreen(viewModel: JarvisViewModel) {
                                 text = "همه خطوط (هر دو سیم‌کارت ۱ و ۲)",
                                 fontSize = 11.sp,
                                 fontWeight = if (isAllSelected) FontWeight.Bold else FontWeight.Normal,
-                                color = if (isAllSelected) JarvisCyan else MaterialTheme.colorScheme.onSurface
+                                color = if (isAllSelected) JarvisAccent else MaterialTheme.colorScheme.onSurface
                             )
                         }
                         if (isAllSelected) {
-                            Text("فعال", fontSize = 10.sp, color = JarvisCyan, fontWeight = FontWeight.Bold)
+                            Text("فعال", fontSize = 10.sp, color = JarvisAccent, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -648,8 +648,8 @@ fun SettingsScreen(viewModel: JarvisViewModel) {
                                 .padding(vertical = 2.dp)
                                 .clickable { viewModel.setSelectedSimId(sim.subscriptionId) },
                             shape = RoundedCornerShape(6.dp),
-                            color = if (isSimSelected) JarvisCyan.copy(alpha = 0.15f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
-                            border = BorderStroke(0.8.dp, if (isSimSelected) JarvisCyan else Color.Transparent)
+                            color = if (isSimSelected) JarvisAccent.copy(alpha = 0.15f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
+                            border = BorderStroke(0.8.dp, if (isSimSelected) JarvisAccent else Color.Transparent)
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -660,7 +660,7 @@ fun SettingsScreen(viewModel: JarvisViewModel) {
                                     Icon(
                                         imageVector = Icons.Filled.SimCard,
                                         contentDescription = null,
-                                        tint = if (isSimSelected) JarvisCyan else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        tint = if (isSimSelected) JarvisAccent else MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.size(15.dp)
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
@@ -668,11 +668,11 @@ fun SettingsScreen(viewModel: JarvisViewModel) {
                                         text = "${sim.displayName} (${sim.carrierName}) - خط ${sim.slotIndex + 1}",
                                         fontSize = 11.sp,
                                         fontWeight = if (isSimSelected) FontWeight.Bold else FontWeight.Normal,
-                                        color = if (isSimSelected) JarvisCyan else MaterialTheme.colorScheme.onSurface
+                                        color = if (isSimSelected) JarvisAccent else MaterialTheme.colorScheme.onSurface
                                     )
                                 }
                                 if (isSimSelected) {
-                                    Text("فعال", fontSize = 10.sp, color = JarvisCyan, fontWeight = FontWeight.Bold)
+                                    Text("فعال", fontSize = 10.sp, color = JarvisAccent, fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
@@ -686,8 +686,8 @@ fun SettingsScreen(viewModel: JarvisViewModel) {
                                 .padding(vertical = 2.dp)
                                 .clickable { viewModel.setSelectedSimId(slot) },
                             shape = RoundedCornerShape(6.dp),
-                            color = if (isSlotSelected) JarvisCyan.copy(alpha = 0.15f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
-                            border = BorderStroke(0.8.dp, if (isSlotSelected) JarvisCyan else Color.Transparent)
+                            color = if (isSlotSelected) JarvisAccent.copy(alpha = 0.15f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
+                            border = BorderStroke(0.8.dp, if (isSlotSelected) JarvisAccent else Color.Transparent)
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -698,7 +698,7 @@ fun SettingsScreen(viewModel: JarvisViewModel) {
                                     Icon(
                                         imageVector = Icons.Filled.SimCard,
                                         contentDescription = null,
-                                        tint = if (isSlotSelected) JarvisCyan else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        tint = if (isSlotSelected) JarvisAccent else MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.size(15.dp)
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
@@ -706,11 +706,11 @@ fun SettingsScreen(viewModel: JarvisViewModel) {
                                         text = label,
                                         fontSize = 11.sp,
                                         fontWeight = if (isSlotSelected) FontWeight.Bold else FontWeight.Normal,
-                                        color = if (isSlotSelected) JarvisCyan else MaterialTheme.colorScheme.onSurface
+                                        color = if (isSlotSelected) JarvisAccent else MaterialTheme.colorScheme.onSurface
                                     )
                                 }
                                 if (isSlotSelected) {
-                                    Text("فعال", fontSize = 10.sp, color = JarvisCyan, fontWeight = FontWeight.Bold)
+                                    Text("فعال", fontSize = 10.sp, color = JarvisAccent, fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
@@ -790,7 +790,7 @@ fun SettingsScreen(viewModel: JarvisViewModel) {
                     text = "مدل فعال: $activeModel",
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
-                    color = JarvisCyan
+                    color = JarvisAccent
                 )
 
                 Spacer(modifier = Modifier.height(6.dp))
@@ -816,8 +816,8 @@ fun SettingsScreen(viewModel: JarvisViewModel) {
                                 Toast.makeText(context, "مدل به $modelKey تغییر یافت", Toast.LENGTH_SHORT).show()
                             },
                         shape = RoundedCornerShape(6.dp),
-                        color = if (isSelected) JarvisCyan.copy(alpha = 0.15f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-                        border = BorderStroke(0.8.dp, if (isSelected) JarvisCyan else Color.Transparent)
+                        color = if (isSelected) JarvisAccent.copy(alpha = 0.15f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                        border = BorderStroke(0.8.dp, if (isSelected) JarvisAccent else Color.Transparent)
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -828,10 +828,10 @@ fun SettingsScreen(viewModel: JarvisViewModel) {
                                 text = modelLabel,
                                 fontSize = 11.sp,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                color = if (isSelected) JarvisCyan else MaterialTheme.colorScheme.onSurface
+                                color = if (isSelected) JarvisAccent else MaterialTheme.colorScheme.onSurface
                             )
                             if (isSelected) {
-                                Text("فعال", fontSize = 9.sp, color = JarvisCyan, fontWeight = FontWeight.Bold)
+                                Text("فعال", fontSize = 9.sp, color = JarvisAccent, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -861,7 +861,7 @@ fun SettingsScreen(viewModel: JarvisViewModel) {
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(10.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            border = BorderStroke(0.8.dp, if (isRelayEnabled) JarvisCyan.copy(alpha = 0.7f) else MaterialTheme.colorScheme.outline)
+            border = BorderStroke(0.8.dp, if (isRelayEnabled) JarvisAccent.copy(alpha = 0.7f) else MaterialTheme.colorScheme.outline)
         ) {
             Column(modifier = Modifier.padding(12.dp)) {
                 Row(
@@ -873,7 +873,7 @@ fun SettingsScreen(viewModel: JarvisViewModel) {
                         Icon(
                             imageVector = Icons.Filled.Router,
                             contentDescription = null,
-                            tint = if (isRelayEnabled) JarvisCyan else MaterialTheme.colorScheme.onSurfaceVariant,
+                            tint = if (isRelayEnabled) JarvisAccent else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
@@ -895,8 +895,8 @@ fun SettingsScreen(viewModel: JarvisViewModel) {
                         checked = isRelayEnabled,
                         onCheckedChange = { viewModel.setGeminiRelayEnabled(it) },
                         colors = SwitchDefaults.colors(
-                            checkedThumbColor = JarvisCyan,
-                            checkedTrackColor = JarvisCyan.copy(alpha = 0.3f)
+                            checkedThumbColor = JarvisAccent,
+                            checkedTrackColor = JarvisAccent.copy(alpha = 0.3f)
                         )
                     )
                 }
@@ -930,13 +930,13 @@ fun SettingsScreen(viewModel: JarvisViewModel) {
                             shape = RoundedCornerShape(6.dp)
                         ) {
                             if (isCheckingRelay) {
-                                CircularProgressIndicator(modifier = Modifier.size(12.dp), strokeWidth = 1.5.dp, color = JarvisCyan)
+                                CircularProgressIndicator(modifier = Modifier.size(12.dp), strokeWidth = 1.5.dp, color = JarvisAccent)
                                 Spacer(modifier = Modifier.width(4.dp))
                             } else {
-                                Icon(imageVector = Icons.Filled.NetworkCheck, contentDescription = null, modifier = Modifier.size(14.dp), tint = JarvisCyan)
+                                Icon(imageVector = Icons.Filled.NetworkCheck, contentDescription = null, modifier = Modifier.size(14.dp), tint = JarvisAccent)
                                 Spacer(modifier = Modifier.width(4.dp))
                             }
-                            Text("تست سلامت رله", fontSize = 10.sp, color = JarvisCyan)
+                            Text("تست سلامت رله", fontSize = 10.sp, color = JarvisAccent)
                         }
 
                         Button(
@@ -944,7 +944,7 @@ fun SettingsScreen(viewModel: JarvisViewModel) {
                                 viewModel.setGeminiRelayUrl(relayUrlDraft.trim())
                                 Toast.makeText(context, "آدرس رله ذخیره شد", Toast.LENGTH_SHORT).show()
                             },
-                            colors = ButtonDefaults.buttonColors(containerColor = JarvisCyan, contentColor = Color(0xFF00363D)),
+                            colors = ButtonDefaults.buttonColors(containerColor = JarvisAccent, contentColor = Color(0xFF00363D)),
                             shape = RoundedCornerShape(6.dp)
                         ) {
                             Icon(imageVector = Icons.Filled.Save, contentDescription = null, modifier = Modifier.size(14.dp))
@@ -1004,7 +1004,7 @@ fun SettingsScreen(viewModel: JarvisViewModel) {
                     maxLines = 6,
                     textStyle = androidx.compose.ui.text.TextStyle(fontSize = 11.sp, lineHeight = 18.sp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = JarvisCyan,
+                        focusedBorderColor = JarvisAccent,
                         unfocusedBorderColor = MaterialTheme.colorScheme.outline
                     )
                 )
@@ -1032,7 +1032,7 @@ fun SettingsScreen(viewModel: JarvisViewModel) {
                             viewModel.updateSystemPrompt(promptDraft)
                             Toast.makeText(context, "تنظیمات پرامپت ذخیره شد", Toast.LENGTH_SHORT).show()
                         },
-                        colors = ButtonDefaults.buttonColors(containerColor = JarvisCyan, contentColor = Color(0xFF00363D)),
+                        colors = ButtonDefaults.buttonColors(containerColor = JarvisAccent, contentColor = Color(0xFF00363D)),
                         shape = RoundedCornerShape(6.dp),
                         modifier = Modifier.testTag("save_system_prompt_button")
                     ) {
@@ -1060,7 +1060,7 @@ fun SettingsScreen(viewModel: JarvisViewModel) {
                 Icon(
                     imageVector = Icons.Filled.Security,
                     contentDescription = null,
-                    tint = JarvisCyan,
+                    tint = JarvisAccent,
                     modifier = Modifier.size(20.dp)
                 )
 
@@ -1114,7 +1114,7 @@ fun SettingsNavTile(
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = JarvisCyan,
+                    tint = JarvisAccent,
                     modifier = Modifier.size(18.dp)
                 )
 

@@ -42,7 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.ui.theme.JarvisCyan
+import com.example.ui.theme.JarvisAccent
 import com.example.ui.theme.JarvisEmerald
 
 @Composable
@@ -56,10 +56,10 @@ fun JarvisHudCard(
         modifier = modifier
             .fillMaxWidth()
             .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(18.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, borderColor),
-        tonalElevation = 2.dp
+        border = BorderStroke(0.75.dp, borderColor),
+        tonalElevation = 0.dp
     ) {
         Box(
             modifier = Modifier
@@ -94,7 +94,7 @@ fun PulsingStatusDot(
         label = "pulseAlpha"
     )
 
-    val color = if (isOnline) JarvisCyan else Color.Gray
+    val color = if (isOnline) JarvisAccent else Color.Gray
 
     Box(
         modifier = modifier.size(12.dp),

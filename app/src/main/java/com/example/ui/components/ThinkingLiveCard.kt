@@ -45,7 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.service.AiAnalysisState
 import com.example.ui.theme.JarvisAmber
-import com.example.ui.theme.JarvisCyan
+import com.example.ui.theme.JarvisAccent
 import com.example.ui.theme.JarvisEmerald
 
 @Composable
@@ -67,7 +67,7 @@ fun ThinkingLiveCard(
                 .testTag("ai_thinking_live_card"),
             shape = RoundedCornerShape(12.dp),
             color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.2.dp, JarvisCyan.copy(alpha = 0.8f)),
+            border = BorderStroke(1.2.dp, JarvisAccent.copy(alpha = 0.8f)),
             shadowElevation = 6.dp
         ) {
             Column(modifier = Modifier.padding(12.dp)) {
@@ -85,13 +85,13 @@ fun ThinkingLiveCard(
                             modifier = Modifier
                                 .size(32.dp)
                                 .clip(CircleShape)
-                                .background(JarvisCyan.copy(alpha = 0.18f)),
+                                .background(JarvisAccent.copy(alpha = 0.18f)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.Psychology,
                                 contentDescription = null,
-                                tint = JarvisCyan,
+                                tint = JarvisAccent,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -102,13 +102,13 @@ fun ThinkingLiveCard(
                                     text = "فرایند تفکر و تحلیل زنده هوش مصنوعی (Thinking)",
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = JarvisCyan
+                                    color = JarvisAccent
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(10.dp),
                                     strokeWidth = 1.5.dp,
-                                    color = JarvisCyan
+                                    color = JarvisAccent
                                 )
                             }
                             val displayName = if (analysisState.contactName.isNotBlank()) {
@@ -163,14 +163,14 @@ fun ThinkingLiveCard(
                 if (analysisState.analysisStep.isNotBlank()) {
                     Surface(
                         shape = RoundedCornerShape(4.dp),
-                        color = JarvisCyan.copy(alpha = 0.1f),
-                        border = BorderStroke(0.5.dp, JarvisCyan.copy(alpha = 0.3f))
+                        color = JarvisAccent.copy(alpha = 0.1f),
+                        border = BorderStroke(0.5.dp, JarvisAccent.copy(alpha = 0.3f))
                     ) {
                         Text(
                             text = analysisState.analysisStep,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = JarvisCyan,
+                            color = JarvisAccent,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                         )
                     }
@@ -296,7 +296,7 @@ fun ThinkingLiveCard(
                                 .weight(1f)
                                 .testTag("btn_send_now"),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = JarvisCyan,
+                                containerColor = JarvisAccent,
                                 contentColor = Color(0xFF00363D)
                             ),
                             shape = RoundedCornerShape(6.dp)

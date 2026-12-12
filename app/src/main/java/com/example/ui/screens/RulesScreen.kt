@@ -54,7 +54,7 @@ import com.example.ui.JarvisViewModel
 import com.example.ui.components.EmptyStateView
 import com.example.ui.components.StatusBadge
 import com.example.ui.theme.JarvisAmber
-import com.example.ui.theme.JarvisCyan
+import com.example.ui.theme.JarvisAccent
 import com.example.ui.theme.JarvisEmerald
 
 @Composable
@@ -149,7 +149,7 @@ fun RulesScreen(viewModel: JarvisViewModel) {
                 editingRule = null
                 showAddEditDialog = true
             },
-            containerColor = JarvisCyan,
+            containerColor = JarvisAccent,
             contentColor = Color(0xFF00363D),
             modifier = Modifier
                 .align(Alignment.BottomStart)
@@ -185,7 +185,7 @@ fun RuleItemCard(
     onDelete: () -> Unit
 ) {
     val actionColor = when (rule.actionType) {
-        "AUTO_REPLY" -> JarvisCyan
+        "AUTO_REPLY" -> JarvisAccent
         "FIXED_REPLY" -> JarvisEmerald
         "IGNORE" -> JarvisAmber
         "BLOCK" -> MaterialTheme.colorScheme.error
@@ -229,7 +229,7 @@ fun RuleItemCard(
                 Switch(
                     checked = rule.isEnabled,
                     onCheckedChange = { onToggle() },
-                    colors = SwitchDefaults.colors(checkedThumbColor = JarvisCyan)
+                    colors = SwitchDefaults.colors(checkedThumbColor = JarvisAccent)
                 )
             }
 
@@ -376,7 +376,7 @@ fun RuleDialog(
                     Button(
                         onClick = { actionType = key },
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = if (isSelected) JarvisCyan else MaterialTheme.colorScheme.surfaceVariant,
+                            containerColor = if (isSelected) JarvisAccent else MaterialTheme.colorScheme.surfaceVariant,
                             contentColor = if (isSelected) Color(0xFF00363D) else MaterialTheme.colorScheme.onSurface
                         ),
                         shape = RoundedCornerShape(6.dp),
@@ -422,7 +422,7 @@ fun RuleDialog(
                     )
                     onSave(entity)
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = JarvisCyan, contentColor = Color(0xFF00363D)),
+                colors = ButtonDefaults.buttonColors(containerColor = JarvisAccent, contentColor = Color(0xFF00363D)),
                 shape = RoundedCornerShape(8.dp)
             ) {
                 Text("ذخیره قانون", fontSize = 11.sp, fontWeight = FontWeight.Bold)

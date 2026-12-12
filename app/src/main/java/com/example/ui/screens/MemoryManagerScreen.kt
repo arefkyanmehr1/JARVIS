@@ -52,7 +52,7 @@ import com.example.ui.JarvisViewModel
 import com.example.ui.components.EmptyStateView
 import com.example.ui.components.JarvisHudCard
 import com.example.ui.components.StatusBadge
-import com.example.ui.theme.JarvisCyan
+import com.example.ui.theme.JarvisAccent
 import com.example.ui.theme.JarvisEmerald
 
 @Composable
@@ -186,7 +186,7 @@ fun MemoryManagerScreen(viewModel: JarvisViewModel) {
 
         FloatingActionButton(
             onClick = { showAddDialog = true },
-            containerColor = JarvisCyan,
+            containerColor = JarvisAccent,
             contentColor = Color(0xFF00363D),
             modifier = Modifier
                 .align(Alignment.BottomStart)
@@ -237,7 +237,7 @@ fun MemoryItemCard(
                     Spacer(modifier = Modifier.width(6.dp))
                     StatusBadge(
                         text = if (memory.type == "LONG_TERM") "دائم" else "کوتاه‌مدت",
-                        color = if (memory.type == "LONG_TERM") JarvisCyan else JarvisEmerald
+                        color = if (memory.type == "LONG_TERM") JarvisAccent else JarvisEmerald
                     )
                 }
 
@@ -305,7 +305,7 @@ fun AddMemoryDialog(
                     Button(
                         onClick = { type = "LONG_TERM" },
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = if (type == "LONG_TERM") JarvisCyan else MaterialTheme.colorScheme.surfaceVariant,
+                            containerColor = if (type == "LONG_TERM") JarvisAccent else MaterialTheme.colorScheme.surfaceVariant,
                             contentColor = if (type == "LONG_TERM") Color(0xFF00363D) else MaterialTheme.colorScheme.onSurface
                         ),
                         shape = RoundedCornerShape(6.dp),
@@ -317,7 +317,7 @@ fun AddMemoryDialog(
                     Button(
                         onClick = { type = "SHORT_TERM" },
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = if (type == "SHORT_TERM") JarvisCyan else MaterialTheme.colorScheme.surfaceVariant,
+                            containerColor = if (type == "SHORT_TERM") JarvisAccent else MaterialTheme.colorScheme.surfaceVariant,
                             contentColor = if (type == "SHORT_TERM") Color(0xFF00363D) else MaterialTheme.colorScheme.onSurface
                         ),
                         shape = RoundedCornerShape(6.dp),
@@ -332,7 +332,7 @@ fun AddMemoryDialog(
             Button(
                 onClick = { onAdd(title, content, type) },
                 enabled = content.isNotBlank(),
-                colors = ButtonDefaults.buttonColors(containerColor = JarvisCyan, contentColor = Color(0xFF00363D)),
+                colors = ButtonDefaults.buttonColors(containerColor = JarvisAccent, contentColor = Color(0xFF00363D)),
                 shape = RoundedCornerShape(8.dp)
             ) {
                 Text("ذخیره در حافظه", fontSize = 11.sp, fontWeight = FontWeight.Bold)

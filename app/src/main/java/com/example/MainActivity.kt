@@ -9,7 +9,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -44,7 +43,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -64,7 +62,6 @@ import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.SetupWizardScreen
 import com.example.ui.screens.VoiceAssistantScreen
 import com.example.ui.screens.SmsScreen
-import com.example.ui.theme.JarvisCyan
 import com.example.ui.theme.JarvisTheme
 
 class MainActivity : ComponentActivity() {
@@ -200,63 +197,60 @@ fun JarvisMainTopBar(
     onVoiceClick: () -> Unit
 ) {
     Surface(
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline),
-        tonalElevation = 4.dp
+        color = MaterialTheme.colorScheme.background,
+        shadowElevation = 0.dp
     ) {
         TopAppBar(
             title = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         modifier = Modifier
-                            .size(36.dp)
+                            .size(34.dp)
                             .clip(CircleShape)
-                            .background(
-                                Brush.radialGradient(
-                                    colors = listOf(JarvisCyan.copy(alpha = 0.3f), Color.Transparent)
-                                )
-                            )
-                            .border(1.dp, JarvisCyan.copy(alpha = 0.6f), CircleShape),
+                            .background(MaterialTheme.colorScheme.primaryContainer),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Filled.Psychology,
                             contentDescription = null,
-                            tint = JarvisCyan,
-                            modifier = Modifier.size(20.dp)
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(19.dp)
                         )
                     }
 
                     Spacer(modifier = Modifier.width(10.dp))
 
                     Column {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = "JARVIS",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Black,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                letterSpacing = 1.sp
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            PulsingStatusDot(isOnline = isOnline && isAutoReplyOn)
-                        }
                         Text(
-                            text = if (isAutoReplyOn) "دستیار پیامک فعال است" else "پاسخ خودکار غیرفعال",
-                            fontSize = 10.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            text = "JARVIS",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Black,
+                            color = MaterialTheme.colorScheme.onSurface
                         )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            PulsingStatusDot(isOnline = isOnline && isAutoReplyOn)
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Text(
+                                text = if (isAutoReplyOn) "دستیار پیامک فعال است" else "پاسخ خودکار غیرفعال",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
             },
             actions = {
                 IconButton(onClick = onVoiceClick) {
-                    Icon(Icons.Filled.Psychology, contentDescription = "دستیار صوتی JARVIS", tint = JarvisCyan)
+                    Icon(
+                        Icons.Filled.Psychology,
+                        contentDescription = "دستیار صوتی JARVIS",
+                        tint = MaterialTheme.colorScheme.primary
+                    )
                 }
                 IconButton(onClick = onHelpClick, modifier = Modifier.testTag("top_bar_help_btn")) {
                     Icon(
                         imageVector = Icons.Filled.HelpOutline,
-                        contentDescription = "راهنمای راه‌اندازی",
+                        contentDescription = "راهنمای راهاندازی",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -274,15 +268,14 @@ fun JarvisBottomNavigation(
     onTabSelected: (MainTab) -> Unit
 ) {
     Surface(
-        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline),
         color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 8.dp
+        shadowElevation = 0.dp
     ) {
         NavigationBar(
             containerColor = MaterialTheme.colorScheme.surface,
             tonalElevation = 0.dp
         ) {
-            MainTab.values().forEach { tab ->
+            MainTab.entries.forEach { tab ->
                 val selected = currentTab == tab
                 NavigationBarItem(
                     selected = selected,
@@ -291,19 +284,27 @@ fun JarvisBottomNavigation(
                         Icon(
                             imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
                             contentDescription = tab.title,
-                            tint = if (selected) JarvisCyan else MaterialTheme.colorScheme.onSurfaceVariant
+                            tint = if (selected) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            }
                         )
                     },
                     label = {
                         Text(
                             text = tab.title,
-                            fontSize = 10.sp,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                            color = if (selected) JarvisCyan else MaterialTheme.colorScheme.onSurfaceVariant
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            color = if (selected) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            }
                         )
                     },
                     colors = NavigationBarItemDefaults.colors(
-                        indicatorColor = JarvisCyan.copy(alpha = 0.15f)
+                        indicatorColor = MaterialTheme.colorScheme.primaryContainer
                     ),
                     modifier = Modifier.testTag("nav_tab_${tab.route}")
                 )

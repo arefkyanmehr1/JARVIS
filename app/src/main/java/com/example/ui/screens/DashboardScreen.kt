@@ -64,7 +64,7 @@ import com.example.ui.components.ThinkingLiveCard
 import com.example.ui.navigation.MainTab
 import com.example.ui.navigation.SubScreen
 import com.example.ui.theme.JarvisAmber
-import com.example.ui.theme.JarvisCyan
+import com.example.ui.theme.JarvisAccent
 import com.example.ui.theme.JarvisEmerald
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -108,7 +108,7 @@ fun DashboardScreen(
     ) {
         // Compact & Balanced Master Reactor Card
         JarvisHudCard(
-            borderColor = if (isAutoReplyOn) JarvisCyan.copy(alpha = 0.8f) else MaterialTheme.colorScheme.outline
+            borderColor = if (isAutoReplyOn) JarvisAccent.copy(alpha = 0.8f) else MaterialTheme.colorScheme.outline
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -126,18 +126,18 @@ fun DashboardScreen(
                             .background(
                                 Brush.radialGradient(
                                     colors = listOf(
-                                        JarvisCyan.copy(alpha = 0.35f),
+                                        JarvisAccent.copy(alpha = 0.35f),
                                         Color.Transparent
                                     )
                                 )
                             )
-                            .border(1.dp, JarvisCyan.copy(alpha = 0.5f), CircleShape),
+                            .border(1.dp, JarvisAccent.copy(alpha = 0.5f), CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Filled.Psychology,
                             contentDescription = null,
-                            tint = JarvisCyan,
+                            tint = JarvisAccent,
                             modifier = Modifier.size(24.dp)
                         )
                     }
@@ -177,7 +177,7 @@ fun DashboardScreen(
                                     Icon(
                                         imageVector = Icons.Filled.SimCard,
                                         contentDescription = null,
-                                        tint = JarvisCyan,
+                                        tint = JarvisAccent,
                                         modifier = Modifier.size(10.dp)
                                     )
                                     Spacer(modifier = Modifier.width(2.dp))
@@ -196,7 +196,7 @@ fun DashboardScreen(
                     checked = isAutoReplyOn,
                     onCheckedChange = { viewModel.setAutoReplyEnabled(it) },
                     colors = SwitchDefaults.colors(
-                        checkedThumbColor = JarvisCyan,
+                        checkedThumbColor = JarvisAccent,
                         checkedTrackColor = MaterialTheme.colorScheme.primaryContainer,
                         uncheckedThumbColor = Color.Gray,
                         uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant
@@ -274,8 +274,8 @@ fun DashboardScreen(
                 .padding(bottom = 12.dp)
                 .clickable { viewModel.navigateToTab(MainTab.SETTINGS) },
             shape = RoundedCornerShape(10.dp),
-            color = if (currentStatus.isNotBlank()) JarvisCyan.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surface,
-            border = BorderStroke(0.8.dp, if (currentStatus.isNotBlank()) JarvisCyan.copy(alpha = 0.5f) else MaterialTheme.colorScheme.outline)
+            color = if (currentStatus.isNotBlank()) JarvisAccent.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surface,
+            border = BorderStroke(0.8.dp, if (currentStatus.isNotBlank()) JarvisAccent.copy(alpha = 0.5f) else MaterialTheme.colorScheme.outline)
         ) {
             Row(
                 modifier = Modifier.padding(10.dp),
@@ -289,7 +289,7 @@ fun DashboardScreen(
                     Icon(
                         imageVector = Icons.Filled.AccessTime,
                         contentDescription = null,
-                        tint = if (currentStatus.isNotBlank()) JarvisCyan else MaterialTheme.colorScheme.onSurfaceVariant,
+                        tint = if (currentStatus.isNotBlank()) JarvisAccent else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
@@ -307,7 +307,7 @@ fun DashboardScreen(
                                 Text(
                                     text = "($elapsedMin دقیقه پیش)",
                                     fontSize = 9.sp,
-                                    color = JarvisCyan
+                                    color = JarvisAccent
                                 )
                             }
                         }
@@ -370,7 +370,7 @@ fun DashboardScreen(
             MetricHudBox(
                 title = "پیامک‌ها",
                 value = todaySmsCount.toString(),
-                accentColor = JarvisCyan,
+                accentColor = JarvisAccent,
                 modifier = Modifier.weight(1f)
             )
             MetricHudBox(
