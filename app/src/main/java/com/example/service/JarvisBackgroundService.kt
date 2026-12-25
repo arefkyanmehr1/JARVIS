@@ -19,6 +19,11 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 class JarvisBackgroundService : Service() {
+    private val observer=object:android.database.ContentObserver(android.os.Handler(android.os.Looper.getMainLooper())) {
+        override fun onChange(selfChange:Boolean) {
+            if(com.example.archive.Imports.enabled(applicationContext)) com.example.archive.Imports.queue(applicationContext)
+        }
+    }
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
 
@@ -92,6 +97,7 @@ class JarvisBackgroundService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        runCatching { contentResolver.unregisterContentObserver(observer); contentResolver.registerContentObserver(android.provider.Telephony.Sms.CONTENT_URI,true,observer) }
         when (intent?.action) {
             ACTION_STOP -> {
                 cancelRestartAlarm()
@@ -155,6 +161,7 @@ class JarvisBackgroundService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
+        runCatching { contentResolver.unregisterContentObserver(observer) }
         serviceScope.cancel()
 
         super.onDestroy()

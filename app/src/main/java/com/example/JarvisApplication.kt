@@ -22,6 +22,7 @@ import kotlinx.coroutines.launch
 
 class JarvisApplication : Application() {
     val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    internal val index by lazy { com.example.archive.Index(this) }
     val database by lazy { AppDatabase.getInstance(this) }
     val settingsRepository by lazy { SettingsRepository(database.appSettingDao()) }
     val logRepository by lazy { LogRepository(database.activityLogDao()) }
