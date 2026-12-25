@@ -16,6 +16,23 @@ import org.robolectric.annotation.Config
 @Config(sdk=[35],qualifiers="w360dp-h740dp")
 class VoiceUiTest {
     @get:Rule val ui=createComposeRule()
+    @Test fun chatShowsRealArchiveStatus() {
+        val app=ApplicationProvider.getApplicationContext<JarvisApplication>()
+        org.robolectric.Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.READ_SMS)
+        app.index.append(listOf(com.example.archive.Row(1,"p1","سلام",1000,true)),emptyMap())
+        app.index.analyze(emptyMap())
+        com.example.archive.Imports.prefs(app).edit().putBoolean("ready",true).commit()
+        val vm=JarvisViewModel(app)
+        ui.setContent { JarvisTheme(darkTheme=true,iron=true) { Shell(vm){} } }
+        ui.onNodeWithText("گفتگو").performClick()
+        ui.waitForIdle()
+        ui.onNodeWithText("v"+BuildConfig.VERSION_NAME).assertExists()
+        ui.onNode(hasSetTextAction()).performTextInput("دسترسی داری با سوابق پیامک‌ها؟")
+        ui.onNodeWithContentDescription("ارسال").performClick()
+        ui.waitUntil(10000) {
+            ui.onAllNodesWithText("حافظهٔ پیامک • به 1 پیامک",substring=true).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
     @Test fun voiceFirstAndSectionsReachable() {
         val app=ApplicationProvider.getApplicationContext<JarvisApplication>()
         val vm=JarvisViewModel(app)

@@ -11,12 +11,19 @@ private val turns = Mutex()
 suspend fun JarvisApplication.converse(text: String, voice: Boolean = false): AiResult = turns.withLock {
     val recent=chatRepository.getRecentMessages(limit = 16)
     val query=smsTurn(text,recent.filter { it.sender=="USER" && System.currentTimeMillis()-it.timestamp in 0L..1800000L }.map {it.content})
+    if(archiveQuestion(query)) {
+        chatRepository.insertUserMessage(text)
+        val reply=LOCAL_PREFIX+archiveStatus()
+        chatRepository.insertJarvisMessage(reply)
+        return@withLock AiResult.Success(reply,"local",0L,"LOCAL")
+    }
     val history = recent.filterNot { it.content.startsWith(LOCAL_PREFIX) || smsIntent(it.content) }
         .filterNot { it.isError }.reversed().map {
             (if (it.sender == "USER") "user" else "model") to it.content.take(1500)
         }
     chatRepository.insertUserMessage(text)
     val instruction = buildString {
+        appendLine("گفته‌های قبلی دربارهٔ دسترسی گوشی معتبر نیستند. بدون نتیجهٔ ابزار دربارهٔ مجوز یا انجام شدن جست‌وجو ادعا نکن.")
         appendLine("تو جارویس، دستیار صاحب گوشی هستی. به زبان و با لحن متناسب با بافت گفتگو جواب بده. در درد دل اول گوش بده. اقدام یا ذخیره‌ای که انجام نشده را ادعا نکن.")
         if (voice) appendLine("برای شنیدن، کوتاه و بدون نشانه‌گذاری نمایشی جواب بده.")
         appendLine(memoryRepository.getMemoryContextString(40, text, personal = true))

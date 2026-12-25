@@ -56,4 +56,4 @@ internal fun smsTurn(text:String,previousUsers:List<String>):String {
     val previous=previousUsers.firstOrNull { !retry.matches(normalized(it)) } ?: return text
     return if(smsIntent(previous)) previous else text
 }
-internal fun smsIntent(text:String)=Regex("آخرین پیام|اخرین پیام|پیام آخر|پیامک آخر|پیامم به|پیامک هام|پیام های|آخرین مکالمه|پیام هایم|پیامک های|پیامام|پیام هام|پیامک از|پیام از|پیامک.*دسترسی|دسترسی.*پیام|پارسال این موقع.*پیام|آخرین گفتگو|آخرین گفت و گو").containsMatchIn(normalized(text))
+internal fun smsIntent(text:String)=archiveQuestion(text) || Regex("آخرین پیام|اخرین پیام|پیام آخر|پیامک آخر|پیامم به|پیامک هام|پیام های|آخرین مکالمه|پیام هایم|پیامک های|پیامام|پیام هام|پیامک از|پیام از|پیامک.*دسترسی|دسترسی.*پیام|پارسال این موقع.*پیام|آخرین گفتگو|آخرین گفت و گو").containsMatchIn(normalized(text))

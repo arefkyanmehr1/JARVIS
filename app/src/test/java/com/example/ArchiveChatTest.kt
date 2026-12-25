@@ -37,5 +37,14 @@ class ArchiveChatTest {
         app.index.append(listOf(Row(3,phone,"ارسالی جدید",3000,true)),names)
         assertTrue(ask("الان چی؟").endsWith("ارسالی جدید"))
         assertTrue(ask("آخرین پیام از مامان").endsWith("پاسخ"))
+        val exact="دسترسی داری با سوابق پیامک‌ها؟"
+        runBlocking { app.chatRepository.insertJarvisMessage("به پیام‌هایت دسترسی ندارم.") }
+        assertTrue(ask(exact).contains("3 پیامک"))
+        assertTrue(ask("به پيام‌هام دسترسي داري؟").contains("خاموش"))
+        app.getSharedPreferences("voice",0).edit().putBoolean("searchSms",true).commit()
+        assertTrue(ask(exact).contains("روشن"))
+        shadowOf(app).denyPermissions(Manifest.permission.READ_SMS)
+        assertTrue(ask(exact).contains("مجوز"))
+        assertFalse(archiveQuestion("اجازه دارم برم بیرون؟"))
     }
 }

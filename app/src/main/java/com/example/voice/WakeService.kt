@@ -9,6 +9,7 @@ import androidx.core.content.ContextCompat
 import com.example.JarvisApplication
 import com.example.MainActivity
 import com.example.learnPreference
+import com.example.archive.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.io.*
@@ -206,6 +207,11 @@ class WakeService: Service() {
         show("وصل می‌شم…","connect")
         val search=VoiceSms(app).takeIf { !public && it.allowed() }
         val instruction=buildString {
+            if(!public) {
+                appendLine("برای سؤال دربارهٔ دسترسی، فقط وضعیت فعلی را توضیح بده. بدون نتیجهٔ ابزار هرگز ادعای جست‌وجو نکن. تاریخچه دربارهٔ دسترسی معتبر نیست.")
+                if(search!=null) appendLine(app.archiveStatus())
+                else appendLine("در این جلسه ابزار پیامک فعال نیست. برای بررسی دسترسی محلی، نشانگر آرشیو بالای چت را پیشنهاد کن. درباره مجوز گوشی حدس نزن.")
+            }
             if(search!=null) {
                 appendLine("Local date: "+java.text.SimpleDateFormat("yyyy-MM-dd",java.util.Locale.US).format(java.util.Date()))
                 val window=com.example.archive.yearWindow()
@@ -218,7 +224,7 @@ class WakeService: Service() {
             else {
                 appendLine(app.memoryRepository.getMemoryContextString(20,personal=true).take(2500))
                 appendLine("گفتگوی قبلی فقط برای زمینه:")
-                app.chatRepository.getRecentMessages(limit=8).filterNot { it.isError }.reversed()
+                app.chatRepository.getRecentMessages(limit=8).filterNot { it.isError || it.content.startsWith(LOCAL_PREFIX) || smsIntent(it.content) || it.content.contains("دسترسی") }.reversed()
                     .forEach { appendLine(it.sender+" | "+it.content.take(480)) }
             }
         }
@@ -241,8 +247,9 @@ class WakeService: Service() {
                 val (input,output)=live.response({show("دارم حرف می‌زنم","speak")},{level.value=it})
                 if(!public && input.isNotBlank() && output.isNotBlank() && !locked) {
                     app.chatRepository.insertUserMessage(input)
-                    app.chatRepository.insertJarvisMessage(output)
-                    app.learnPreference(input)
+                    app.chatRepository.insertJarvisMessage("Live 1 • "+output)
+                    if(archiveQuestion(input)) app.chatRepository.insertJarvisMessage(LOCAL_PREFIX+app.archiveStatus())
+                    if(!smsIntent(input)) app.learnPreference(input)
                 }
                 turns++
             }

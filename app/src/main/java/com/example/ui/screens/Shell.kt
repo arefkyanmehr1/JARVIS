@@ -21,6 +21,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import com.example.JarvisApplication
+import com.example.archive.archiveStatus
+import com.example.archive.Imports
 import com.example.ui.JarvisViewModel
 import com.example.ui.navigation.*
 import com.example.voice.WakeService
@@ -123,6 +125,16 @@ fun Shell(vm:JarvisViewModel,openAgenda:Boolean=false,request:()->Unit) {
 
 @Composable
 private fun Timeline(vm:JarvisViewModel) {
+    val app=LocalContext.current.applicationContext as JarvisApplication
+    val revision by Imports.revision.collectAsState()
+    val progress by Imports.progress.collectAsState()
+    var refresh by remember { mutableIntStateOf(0) }
+    var report by remember { mutableStateOf("بررسی حافظهٔ پیامک…") }
+    var inspect by remember { mutableStateOf(false) }
+    LaunchedEffect(revision,progress,refresh) { report=app.archiveStatus() }
+    if(inspect) AlertDialog(onDismissRequest={inspect=false},title={Text("حافظهٔ پیامک")},
+        text={Text(report)},confirmButton={TextButton({inspect=false}){Text("بستن")}},
+        dismissButton={TextButton({refresh++}){Text("بررسی دوباره")}})
     val messages by vm.chatMessages.collectAsState()
     val busy by vm.isChatGenerating.collectAsState()
     val colors=MaterialTheme.colorScheme
@@ -135,6 +147,13 @@ private fun Timeline(vm:JarvisViewModel) {
         Row(verticalAlignment=Alignment.CenterVertically) {
             Text("روی این گوشی • ${messages.size} پیام",Modifier.weight(1f),style=MaterialTheme.typography.bodySmall)
             TextButton({clear=true},enabled=messages.isNotEmpty()) {Text("پاک‌کردن")}
+        }
+        Surface(onClick={refresh++;inspect=true},color=colors.secondaryContainer,shape=RoundedCornerShape(16.dp)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically) {
+                Icon(Icons.Default.Sms,"وضعیت پیامک",Modifier.size(18.dp))
+                Text(report.substringBefore('\n'),Modifier.weight(1f).padding(horizontal=8.dp),style=MaterialTheme.typography.bodySmall,maxLines=2,overflow=TextOverflow.Ellipsis)
+                Text("v"+com.example.BuildConfig.VERSION_NAME,fontSize=12.sp,fontWeight=FontWeight.Bold)
+            }
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(),state=list,reverseLayout=true,
             verticalArrangement=Arrangement.spacedBy(12.dp),contentPadding=PaddingValues(vertical=14.dp)) {
