@@ -43,6 +43,7 @@ internal fun localArchiveReady(app:JarvisApplication):Boolean {
 internal suspend fun JarvisApplication.localAnswer(text:String):String?=withContext(Dispatchers.IO) {
     val q=normalized(text)
     val status=q.contains("دسترسی") || q.contains("مجوز")
+    if(!status && !lastMessage.containsMatchIn(q)) return@withContext null
     if(!smsIntent(q) && !(status && retry.matches(q))) return@withContext null
     val lock=getSystemService(KeyguardManager::class.java)
     fun permitted()= !lock.isDeviceLocked && checkSelfPermission(Manifest.permission.READ_SMS)==PackageManager.PERMISSION_GRANTED
