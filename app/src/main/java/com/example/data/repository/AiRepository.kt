@@ -49,15 +49,13 @@ class AiRepository(
         val activeKeys = apiKeyDao.getActiveKeys().toMutableList()
 
         val configuredModel = settingsRepo.getAiModel()
-        if (configuredModel.startsWith("gemini")) {
-            activeKeys.removeAll { !it.isGemini() }
-        } else {
-            activeKeys.sortByDescending { key ->
-                when {
-                    configuredModel.startsWith("gpt") -> key.isOpenAi()
-                    configuredModel.startsWith("openai/") -> key.isAiml()
-                    else -> key.isDeepSeek()
-                }
+        // Rotate only within the chosen provider. Do not send private context elsewhere on failure.
+        activeKeys.retainAll { key ->
+            when {
+                configuredModel.startsWith("gemini") -> key.isGemini() && !key.isOpenAi() && !key.isAiml()
+                configuredModel.startsWith("gpt") -> key.isOpenAi() && !key.isGemini()
+                configuredModel.startsWith("openai/") -> key.isAiml() && !key.isGemini()
+                else -> key.isDeepSeek() && !key.isGemini()
             }
         }
         if (activeKeys.isEmpty()) return@withContext AiResult.Error(

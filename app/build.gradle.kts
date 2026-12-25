@@ -17,8 +17,8 @@ android {
     applicationId = "com.aistudio.jarvis.smsai"
     minSdk = 24
     targetSdk = 36
-    versionCode = 6
-    versionName = "1.5.0"
+    versionCode = 7
+    versionName = "1.5.1"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -44,7 +44,10 @@ android {
       isCrunchPngs = false
       isMinifyEnabled = false
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-      signingConfig = signingConfigs.getByName("release")
+      // Preserve the certificate of APKs distributed by this repository.
+      signingConfig = signingConfigs.getByName(
+        if (System.getenv("JARVIS_USE_EXISTING_CERT") == "true") "debug" else "release"
+      )
     }
     debug {
       signingConfig = signingConfigs.getByName("debug")

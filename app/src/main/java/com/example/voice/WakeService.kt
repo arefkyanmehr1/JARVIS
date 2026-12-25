@@ -12,6 +12,20 @@ class WakeService: Service() {
     companion object { val running = MutableStateFlow(false) }
     private val scope = MainScope()
     private val controller by lazy { VoiceAssistantController(application as JarvisApplication,scope) }
+    private val lockedReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context:android.content.Context, intent:Intent) {
+            controller.stop()
+            scope.coroutineContext[kotlinx.coroutines.Job]?.cancelChildren()
+            if (intent.action == Intent.ACTION_USER_PRESENT && running.value) controller.start(currentPhrase)
+        }
+    }
+    private var currentPhrase = ""
+    override fun onCreate() {
+        super.onCreate()
+        androidx.core.content.ContextCompat.registerReceiver(this, lockedReceiver,
+            android.content.IntentFilter(Intent.ACTION_SCREEN_OFF).apply { addAction(Intent.ACTION_USER_PRESENT) },
+            androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
+    }
     override fun onBind(intent:Intent?) = null
     override fun onStartCommand(intent:Intent?, flags:Int, id:Int):Int {
         val phrase = intent?.getStringExtra("phrase").orEmpty().trim()
@@ -23,6 +37,7 @@ class WakeService: Service() {
             .setSmallIcon(android.R.drawable.ic_btn_speak_now).setContentTitle("جارویس • میکروفون فعال است")
             .setContentText("فراخوان محلی • فقط هنگام باز بودن قفل").setOngoing(true)
             .addAction(android.R.drawable.ic_delete,"توقف",stop).build())
+        currentPhrase = phrase
         running.value = true
         controller.onIdle = { fatal ->
             if(fatal) stopSelf() else scope.launch { delay(550); controller.start(phrase) }
@@ -31,6 +46,7 @@ class WakeService: Service() {
         return START_NOT_STICKY
     }
     override fun onDestroy() {
+        unregisterReceiver(lockedReceiver)
         running.value=false
         controller.stop()
         scope.cancel()

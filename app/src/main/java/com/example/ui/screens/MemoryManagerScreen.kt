@@ -236,7 +236,7 @@ fun MemoryItemCard(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     StatusBadge(
-                        text = if (memory.type == "LONG_TERM") "دائم" else "کوتاه‌مدت",
+                        text = if (memory.source == "PRIVATE_ASSISTANT") "فقط دستیار" else if (memory.type == "LONG_TERM") "دائم" else "کوتاه‌مدت",
                         color = if (memory.type == "LONG_TERM") JarvisAccent else JarvisGold
                     )
                 }

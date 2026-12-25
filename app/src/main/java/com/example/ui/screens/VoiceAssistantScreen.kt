@@ -32,6 +32,7 @@ fun VoiceAssistantScreen(onClose:()->Unit) {
     val app = LocalContext.current.applicationContext as JarvisApplication
     val prefs = remember { app.getSharedPreferences("voice",0) }
     var phrase by remember { mutableStateOf(prefs.getString("wake","جارویس").orEmpty()) }
+    var learn by remember { mutableStateOf(prefs.getBoolean("learn",false)) }
     var cloud by remember { mutableStateOf(prefs.getBoolean("cloud",false)) }
     val scope = rememberCoroutineScope()
     val controller = remember { VoiceAssistantController(app,scope) }
@@ -105,6 +106,11 @@ fun VoiceAssistantScreen(onClose:()->Unit) {
                 Switch(cloud,{cloud=it;prefs.edit().putBoolean("cloud",it).apply()})
             }
             Text("با فعال‌سازی، متن پاسخ برای تبدیل به صدا به گوگل فرستاده می‌شود. در صورت خطا از صدای گوشی استفاده می‌شود.",style=MaterialTheme.typography.bodySmall)
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                Text("یادگیری از چت و صدا",Modifier.weight(1f),fontWeight=FontWeight.Bold)
+                Switch(learn,{ learn=it; prefs.edit().putBoolean("learn",it).apply() })
+            }
+            Text("با یک درخواست اضافه به مدل، ترجیح‌های صریح از حرف‌های خودت در حافظهٔ دستیار ذخیره می‌شوند. از مدیریت حافظه می‌توانی آن‌ها را پاک کنی. در پاسخ خودکار پیامک استفاده نمی‌شوند.",style=MaterialTheme.typography.bodySmall)
             OutlinedTextField(phrase,{phrase=it.take(40)},Modifier.fillMaxWidth(),enabled=!running,singleLine=true,label={Text("عبارت فراخوان")})
             OutlinedButton({
                 if(running) app.stopService(intent)

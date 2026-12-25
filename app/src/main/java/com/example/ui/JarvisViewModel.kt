@@ -507,7 +507,7 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
             }
             _isTestingKey.value = true
             _apiKeyTestStatus.value = "در حال برقراری ارتباط آزمایشی با $providerName..."
-            val result = aiRepo.testApiKey(cleanKey, provider = resolvedProvider)
+            val result = aiRepo.testApiKey(cleanKey, model = if (resolvedProvider=="GEMINI") settingsRepo.getAiModel() else null, provider = resolvedProvider)
             result.onSuccess {
                 _apiKeyTestStatus.value = "اتصال به $providerName موفقیت‌آمیز بود! $it"
             }.onFailure {

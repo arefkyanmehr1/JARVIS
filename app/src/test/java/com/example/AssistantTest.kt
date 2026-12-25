@@ -6,6 +6,12 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AssistantTest {
+    @Test fun extractionMustBeGrounded() {
+        assertEquals("کوتاه جواب بده",verifiedExcerpt("لطفاً کوتاه جواب بده","کوتاه جواب بده"))
+        assertNull(verifiedExcerpt("سلام","یک ادعای ساختگی"))
+        assertNull(verifiedExcerpt("کد ۱۲۳۴۵","کد ۱۲۳۴۵"))
+        assertNull(verifiedExcerpt("NONE!","NONE"))
+    }
     @Test fun wakeRequiresBoundary() {
         assertTrue(matchesWake("جارویس، سلام", "جارویس"))
         assertTrue(matchesWake("جارویس", "جارویس"))
