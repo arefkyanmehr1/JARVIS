@@ -27,3 +27,24 @@ jobs:
         with:
           name: JARVIS-debug
           path: app/build/outputs/apk/debug/app-debug.apk
+
+  publish:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Publish JARVIS v1.5.0'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: JARVIS-debug
+      - name: Publish tested APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mv app-debug.apk JARVIS-v1.5.0-debug.apk
+          sha256sum JARVIS-v1.5.0-debug.apk > SHA256SUMS.txt
+          gh release create v1.5.0 JARVIS-v1.5.0-debug.apk SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "JARVIS 1.5.0" \
+            --notes "نسخهٔ آزمایشی اندروید (Debug) با تم آیرون‌من، حافظهٔ مشترک، جست‌وجوی پیامک، صدای اختیاری Gemini و وارد کردن فایل‌های ضبط تماس. فراخوان محلی نیازمند اندروید ۱۲ به بالا، تشخیص آفلاین فارسی و قفل باز است. ضبط خودکار تماس پشتیبانی نمی‌شود." --latest
