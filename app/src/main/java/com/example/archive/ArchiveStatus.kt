@@ -34,5 +34,5 @@ internal suspend fun JarvisApplication.archiveStatus():String=withContext(Dispat
             (if(!Imports.enabled(this@archiveStatus)) " همگام‌سازی متوقف است." else "")
     }
     val online=getSharedPreferences("voice",0).getBoolean("searchSms",false)
-    state+"\n"+if(online)"جست‌وجوی آنلاین در چت و Live 1 روشن است." else "تحلیل آنلاین خاموش است. جست‌وجوی محلی به آن نیاز ندارد."
+    state+"\n"+if(online)"دسترسی هوش مصنوعی به آرشیو محلی در چت و Live 1 روشن است." else "دسترسی هوش مصنوعی به آرشیو خاموش است؛ پاسخ‌ها فقط از حافظهٔ محلی می‌آیند."
 }

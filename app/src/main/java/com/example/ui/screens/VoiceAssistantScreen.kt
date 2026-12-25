@@ -192,12 +192,12 @@ fun VoiceAssistantScreen(vm:com.example.ui.JarvisViewModel,agenda:()->Unit) {
                 }
                 Text("برای تشخیص ترجیحات، متن حرفت در یک درخواست اضافه به مدل فرستاده می‌شود.",fontSize=12.sp,color=pale)
                 Row(verticalAlignment=Alignment.CenterVertically) {
-                    Text("جست‌وجوی پیامک با چت و Live 1",Modifier.weight(1f),color=colors.onSurface)
+                    Text("دسترسی هوش مصنوعی به آرشیو محلی (چت و Live 1)",Modifier.weight(1f),color=colors.onSurface)
                     Switch(sms,{
                         if(it) allowSearch.launch(arrayOf(Manifest.permission.READ_SMS,Manifest.permission.READ_CONTACTS))
                         else {sms=false;prefs.edit().putBoolean("searchSms",false).apply()}
                     },enabled=!busy)
                 }
-                Text("فقط با قفل باز، اگر دربارهٔ پیامکی سؤال کنی، حداکثر ۳۲ نتیجهٔ مرتبط به گوگل ارسال می‌شود. برای فرستادن پیام باید خودت تأیید کنی.",fontSize=12.sp,color=pale)
+                Text("فقط با قفل باز، اگر دربارهٔ مکالمه یا پیامکی سؤال کنی، حداکثر ۶۴ نتیجهٔ مرتبط به مدل ارسال می‌شود. برای فرستادن پیام باید خودت تأیید کنی.",fontSize=12.sp,color=pale)
     }
 }

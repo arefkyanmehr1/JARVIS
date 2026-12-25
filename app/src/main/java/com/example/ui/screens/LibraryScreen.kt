@@ -65,10 +65,10 @@ internal fun ArchiveWelcome(content:@Composable ()->Unit) {
             }
             Text("فقط SMS، بدون چت پیام‌رسان‌ها. حذف پیامک از گوشی نسخهٔ ذخیره‌شده را پاک نمی‌کند. حذف آرشیو از بخش پیامک ممکن است.",style=MaterialTheme.typography.bodySmall)
             Row(verticalAlignment=Alignment.CenterVertically) {
-                Text("تحلیل آنلاین در چت و Live 1",Modifier.weight(1f),fontWeight=FontWeight.Bold)
+                Text("دسترسی هوش مصنوعی به آرشیو (چت و Live 1)",Modifier.weight(1f),fontWeight=FontWeight.Bold)
                 Switch(ai,{ai=it;voice.edit().putBoolean("searchSms",it).apply()})
             }
-            Text("اختیاری است. هنگام پرسش، حداکثر ۳۲ پیام مرتبط برای مدل ارسال می‌شود. دریافت اولیه کاملاً محلی است.",style=MaterialTheme.typography.bodySmall)
+            Text("با شروع تحلیل روشن می‌شود. هنگام پرسش حداکثر ۶۴ پیام مرتبط به مدل می‌رود؛ اگر خاموشش کنی، جست‌وجو فقط روی گوشی انجام می‌شود و هیچ پیامی به مدل فرستاده نمی‌شود.",style=MaterialTheme.typography.bodySmall)
             if(denied) {
                 Text("مجوز خواندن پیامک داده نشد. دوباره تلاش کن یا از تنظیمات گوشی مجوز بده.",color=MaterialTheme.colorScheme.error)
                 TextButton({app.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
@@ -131,10 +131,10 @@ internal fun LocalThreads(app:JarvisApplication) {
                         Text("تحلیل و دریافت تمام پیامک‌ها")
                     }
                     Row(verticalAlignment=Alignment.CenterVertically) {
-                        Text("جست‌وجو با چت و Live 1",Modifier.weight(1f),fontWeight=FontWeight.Bold)
+                        Text("دسترسی هوش مصنوعی به آرشیو (چت و Live 1)",Modifier.weight(1f),fontWeight=FontWeight.Bold)
                         Switch(ai,{ai=it;voice.edit().putBoolean("searchSms",it).apply()})
                     }
-                    Text("با فعال‌سازی، هنگام سؤال حداکثر ۳۲ نتیجه به مدل فرستاده می‌شود.",style=MaterialTheme.typography.bodySmall)
+                    Text("با فعال‌سازی، هنگام سؤال حداکثر ۶۴ نتیجه به مدل فرستاده می‌شود؛ بدون آن هم جست‌وجوی محلی کار می‌کند.",style=MaterialTheme.typography.bodySmall)
                     Row {
                         if(enabled) TextButton({Imports.pause(app);enabled=false}){Text("توقف همگام‌سازی")}
                         TextButton({remove=true}){Text("حذف آرشیو")}

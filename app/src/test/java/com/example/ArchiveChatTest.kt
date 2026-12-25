@@ -47,4 +47,34 @@ class ArchiveChatTest {
         assertTrue(ask(exact).contains("مجوز"))
         assertFalse(archiveQuestion("اجازه دارم برم بیرون؟"))
     }
+    @Test fun dateAndTopicRecallWorksLocallyWithoutOnlineToggle() {
+        val app=ApplicationProvider.getApplicationContext<JarvisApplication>()
+        shadowOf(app).grantPermissions(Manifest.permission.READ_SMS)
+        val phone="09120000001"
+        val names=mapOf(phone to "سارا")
+        val yesterday=startDay(-1)+3600000L
+        val today=startDay()+3600000L
+        app.index.append(listOf(
+            Row(11,phone,"قرار فردا ساعت پنج تایید کردم",yesterday,true),
+            Row(12,phone,"کد تایید ۱۲۳۴",yesterday,false),
+            Row(13,phone,"امروز دربارهٔ بلیط قطار حرف زدیم",today,false)
+        ),names)
+        app.index.analyze(names)
+        Imports.prefs(app).edit().putBoolean("ready",true).commit()
+        app.getSharedPreferences("voice",0).edit().putBoolean("searchSms",false).commit()
+        fun ask(q:String):String=runBlocking {
+            val result=app.converse(q) as AiResult.Success
+            assertEquals("LOCAL",result.provider)
+            result.text
+        }
+        val past=ask("دیروز مکالمه من و سارا درمورد چی بود؟")
+        assertTrue(past.contains("قرار فردا ساعت پنج تایید کردم"))
+        assertFalse(past.contains("کد تایید ۱۲۳۴"))
+        val now=ask("امروز پیام از سارا چی بود؟")
+        assertTrue(now.contains("بلیط قطار"))
+        runCatching { Imports.start(app) }
+        assertTrue(app.getSharedPreferences("voice",0).getBoolean("searchSms",false))
+        shadowOf(app).denyPermissions(Manifest.permission.READ_SMS)
+        assertTrue(ask("دیروز مکالمه من و سارا درمورد چی بود؟").contains("مجوز"))
+    }
 }

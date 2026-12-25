@@ -25,6 +25,8 @@ object Imports {
     }
     fun start(c:Context) {
         prefs(c).edit().putBoolean("enabled",true).putBoolean("shown",true).apply()
+        // Starting full local analysis grants chat and Live 1 access to this on-device archive.
+        c.getSharedPreferences("voice",0).edit().putBoolean("searchSms",true).apply()
         progress.value="در صف دریافت…"
         queue(c)
         WorkManager.getInstance(c).enqueueUniquePeriodicWork("archive-refresh",ExistingPeriodicWorkPolicy.KEEP,

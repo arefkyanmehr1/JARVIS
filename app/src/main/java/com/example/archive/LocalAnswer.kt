@@ -34,6 +34,12 @@ internal fun Index.lastFor(text:String):String? {
     return hit.who+" • "+hit.time+"\n"+hit.body
 }
 
+internal fun localArchiveReady(app:JarvisApplication):Boolean {
+    if(app.getSystemService(KeyguardManager::class.java).isDeviceLocked) return false
+    if(app.checkSelfPermission(Manifest.permission.READ_SMS)!=PackageManager.PERMISSION_GRANTED) return false
+    return Imports.prefs(app).getBoolean("ready",false)
+}
+
 internal suspend fun JarvisApplication.localAnswer(text:String):String?=withContext(Dispatchers.IO) {
     val q=normalized(text)
     val status=q.contains("دسترسی") || q.contains("مجوز")
@@ -56,4 +62,5 @@ internal fun smsTurn(text:String,previousUsers:List<String>):String {
     val previous=previousUsers.firstOrNull { !retry.matches(normalized(it)) } ?: return text
     return if(smsIntent(previous)) previous else text
 }
-internal fun smsIntent(text:String)=archiveQuestion(text) || Regex("آخرین پیام|اخرین پیام|پیام آخر|پیامک آخر|پیامم به|پیامک هام|پیام های|آخرین مکالمه|پیام هایم|پیامک های|پیامام|پیام هام|پیامک از|پیام از|پیامک.*دسترسی|دسترسی.*پیام|پارسال این موقع.*پیام|آخرین گفتگو|آخرین گفت و گو").containsMatchIn(normalized(text))
+internal val recallIntent=Regex("پیام|پيام|اس ام اس|مسیج|sms|آرشیو|ارشیو|مکالمه|گفتگو|گفت و گو|صحبت کرد|حرف زد|چی گفت|چی نوشت|چی برام فرستاد",RegexOption.IGNORE_CASE)
+internal fun smsIntent(text:String)=archiveQuestion(text) || Regex("آخرین پیام|اخرین پیام|پیام آخر|پیامک آخر|پیامم به|پیامک هام|پیام های|آخرین مکالمه|پیام هایم|پیامک های|پیامام|پیام هام|پیامک از|پیام از|پیامک.*دسترسی|دسترسی.*پیام|پارسال این موقع.*پیام|آخرین گفتگو|آخرین گفت و گو|مکالمه من و|گفتگو من و|دیروز.*(مکالمه|گفتگو|پیام)|(مکالمه|گفتگو|پیام).*دیروز|فلان روز.*(مکالمه|گفتگو|پیام)").containsMatchIn(normalized(text))
