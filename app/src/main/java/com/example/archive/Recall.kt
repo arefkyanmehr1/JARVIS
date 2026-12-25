@@ -27,7 +27,7 @@ internal fun yearWindow():Pair<Long,Long> {
 internal fun readFilter(a:JSONObject):Filter {
     val from=parseDate(a.optString("day"))
     val to=parseDate(a.optString("endDay")) ?: from
-    return Filter(a.optString("person").trim(),a.optString("word").trim(),from,to?.let(::dayAfter),a.optBoolean("latest"))
+    return Filter(a.optString("person").trim(),a.optString("word").trim(),from,to?.let(::dayAfter),a.optBoolean("latest"),when(a.optString("direction")){"sent"->true;"received"->false;else->null})
 }
 internal val blocked=Regex("رمز|تایید|تأیید|کد ورود|verification|one.time|password|otp",RegexOption.IGNORE_CASE)
 internal fun excerpt(hits:List<Hit>)=hits.asReversed().joinToString("\n") { it.time+" "+it.who+" • "+it.body.take(600) }.takeLast(11000)

@@ -22,11 +22,13 @@ internal class VoiceSms(val app:JarvisApplication) {
                 "word":{"type":"STRING","description":"Literal keyword or phrase, empty to include all"},
                 "day":{"type":"STRING","description":"Start YYYY-MM-DD or empty"},
                 "endDay":{"type":"STRING","description":"Last inclusive day YYYY-MM-DD. Empty for one day."},
+                "direction":{"type":"STRING","description":"sent for messages I sent, received for messages to me, otherwise both"},
                 "latest":{"type":"BOOLEAN","description":"True for latest conversation, leave word empty"}
             }}
         }]}]""")
     }
-    fun allowed()=app.getSharedPreferences("voice",0).getBoolean("searchSms",false) &&
+    fun allowed()=app.checkSelfPermission(android.Manifest.permission.READ_SMS)==android.content.pm.PackageManager.PERMISSION_GRANTED &&
+        app.getSharedPreferences("voice",0).getBoolean("searchSms",false) &&
         !app.getSystemService(KeyguardManager::class.java).isDeviceLocked &&
         app.getSystemService(PowerManager::class.java).isInteractive
     suspend fun answer(calls:JSONArray):String {

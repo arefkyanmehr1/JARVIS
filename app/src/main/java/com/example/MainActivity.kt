@@ -85,7 +85,7 @@ class MainActivity : ComponentActivity() {
                 else -> false
             }
             JarvisTheme(darkTheme = isDark, iron = themeMode == "IRON") {
-                JarvisMainApp(viewModel = viewModel, openVoice = intent.getBooleanExtra("openVoice", false))
+                com.example.ui.screens.ArchiveWelcome { JarvisMainApp(viewModel, intent.getBooleanExtra("openVoice",false)) }
             }
         }
     }
@@ -127,5 +127,5 @@ fun JarvisMainApp(viewModel: JarvisViewModel, openVoice:Boolean = false) {
     }
 
     com.example.ui.screens.Shell(viewModel,(androidx.compose.ui.platform.LocalContext.current as? android.app.Activity)?.intent?.getBooleanExtra("agenda",false)==true,requestAllPermissions)
-    com.example.ui.screens.ArchiveWelcome()
+
 }

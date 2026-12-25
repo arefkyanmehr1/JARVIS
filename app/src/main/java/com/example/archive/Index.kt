@@ -9,7 +9,7 @@ import com.example.ui.screens.Hit
 
 internal data class Row(val id:Long,val peer:String,val body:String,val time:Long,val sent:Boolean)
 internal data class Peer(val key:String,val name:String,val count:Int,val last:Long,val days:Int,val hints:String,val sent:Int)
-internal data class Filter(val person:String="",val word:String="",val from:Long?=null,val until:Long?=null,val last:Boolean=false)
+internal data class Filter(val person:String="",val word:String="",val from:Long?=null,val until:Long?=null,val last:Boolean=false,val sent:Boolean?=null)
 internal fun dial(value:String):String {
     val s=normalized(value)
     val digits=s.filter(Char::isDigit)
@@ -117,6 +117,7 @@ internal class Index(c:Context,name:String="personal-sms.db"):SQLiteOpenHelper(c
             tests+="m.peer IN (SELECT peer FROM people WHERE instr(alias,?)>0 OR instr(peer,?)>0)"
             args+=normalized(f.person);args+=dial(f.person)
         }
+        f.sent?.let {tests+=if(it)"m.sent=1" else "m.sent=0"}
         f.from?.let {tests+="ts>=?";args+=it.toString()}
         f.until?.let {tests+="ts<?";args+=it.toString()}
         val q=normalized(f.word)

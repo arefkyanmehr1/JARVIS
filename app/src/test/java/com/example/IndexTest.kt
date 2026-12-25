@@ -13,6 +13,23 @@ import org.robolectric.annotation.SQLiteMode
 @Config(sdk=[35])
 @SQLiteMode(SQLiteMode.Mode.NATIVE)
 class IndexTest {
+    @Test fun localMessageAndFollowUp() {
+        val app=ApplicationProvider.getApplicationContext<JarvisApplication>()
+        val db=Index(app,"follow.db")
+        try {
+            val q="ببین آخرین پیامم به مادرم چی بوده؟"
+            val names=mapOf("p1" to "مامان")
+            db.append(listOf(Row(1,"p1","سلام",1000,true),Row(2,"p1","جواب",2000,false)),names)
+            db.analyze(names)
+            assertTrue(db.lastFor(q)!!.endsWith("سلام"))
+            assertTrue(db.lastFor("آخرین پیام از مامان")!!.endsWith("جواب"))
+            assertEquals(q,smsTurn("الان چی؟",listOf(q)))
+            assertEquals(q,smsTurn("الان دسترسی دادم",listOf("الان چی؟",q)))
+            assertEquals("الان چی؟",smsTurn("الان چی؟",listOf("سلام",q)))
+            db.append(listOf(Row(3,"p2","متن خصوصی",3000,true)),mapOf("p2" to "مامان"))
+            assertTrue(db.lastFor(q)!!.contains("شماره"))
+        } finally {db.close();app.deleteDatabase("follow.db")}
+    }
     @Test fun bulkImportResumeAndRetrieval() {
         val app=ApplicationProvider.getApplicationContext<JarvisApplication>()
         val db=Index(app,"fixture.db")

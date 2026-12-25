@@ -21,30 +21,68 @@ import kotlinx.coroutines.*
 import java.util.Date
 
 @Composable
-internal fun ArchiveWelcome() {
+internal fun ArchiveWelcome(content:@Composable ()->Unit) {
     val app=LocalContext.current.applicationContext as JarvisApplication
-    val prefs=Imports.prefs(app)
-    var show by remember { mutableStateOf(!prefs.getBoolean("shown",false)) }
-    var ai by remember { mutableStateOf(false) }
-    fun dismiss(){prefs.edit().putBoolean("shown",true).apply();show=false}
-    val permissions=rememberLauncherForActivityResult(RequestMultiplePermissions()) { grants ->
-        if(grants[Manifest.permission.READ_SMS]==true) {
-            app.getSharedPreferences("voice",0).edit().putBoolean("searchSms",ai).apply()
-            Imports.start(app)
-            com.example.service.JarvisBackgroundService.start(app)
-        } else Imports.progress.value="مجوز خواندن پیامک داده نشد"
-        dismiss()
+    val prefs=remember { Imports.prefs(app) }
+    val voice=remember { app.getSharedPreferences("voice",0) }
+    var show by remember { mutableStateOf(!prefs.getBoolean("intro2",false)) }
+    if(!show) { content();return }
+    val status by Imports.progress.collectAsState()
+    val revision by Imports.revision.collectAsState()
+    var ai by androidx.compose.runtime.saveable.rememberSaveable {mutableStateOf(voice.getBoolean("searchSms",false))}
+    var denied by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var running by remember { mutableStateOf(Imports.enabled(app)) }
+    val ready=remember(revision,status,running){prefs.getBoolean("ready",false)}
+    val failed=status.contains("ناقص") || status.contains("کافی نیست") || status.contains("بررسی کن")
+    fun enter(){
+        prefs.edit().putBoolean("intro2",true).apply()
+        show=false
     }
-    if(show) AlertDialog(onDismissRequest={dismiss()},title={Text("آرشیو شخصی پیامک‌ها",fontWeight=FontWeight.ExtraBold)},
-        text={Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
-            Text("تمام پیامک‌های موجود را به تفکیک مخاطب و تاریخ روی همین گوشی ذخیره و برای جست‌وجو آماده کن. حذف پیام از گوشی نسخهٔ آرشیوی را پاک نمی‌کند.")
-            Row(verticalAlignment=Alignment.CenterVertically) {
-                Checkbox(ai,{ai=it})
-                Text("جست‌وجو از چت و صدای Live 1")
+    val permissions=rememberLauncherForActivityResult(RequestMultiplePermissions()) {
+        denied=app.checkSelfPermission(Manifest.permission.READ_SMS)!=android.content.pm.PackageManager.PERMISSION_GRANTED
+        if(!denied) {
+            running=true
+            Imports.start(app)
+        }
+    }
+    Surface(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
+            verticalArrangement=Arrangement.spacedBy(18.dp)) {
+            Text("J A R V I S",color=MaterialTheme.colorScheme.secondary,fontWeight=FontWeight.Black)
+            Surface(shape=CircleShape,color=MaterialTheme.colorScheme.primaryContainer) {
+                Icon(Icons.Default.Sms,null,Modifier.padding(20.dp).size(38.dp))
             }
-            Text("با این انتخاب، هنگام پرسش تا ۳۲ پیام مرتبط برای تحلیل به مدل ارسال می‌شود. آرشیو کامل ارسال نمی‌شود.",style=MaterialTheme.typography.bodySmall)
-        }},confirmButton={Button({permissions.launch(arrayOf(Manifest.permission.READ_SMS,Manifest.permission.READ_CONTACTS))}) {Text("تحلیل و دریافت تمام پیامک‌ها")}},
-        dismissButton={TextButton({dismiss()}){Text("بعداً")}})
+            Text("خواندن پیام‌ها",fontSize=30.sp,fontWeight=FontWeight.Black)
+            Text("همهٔ پیامک‌های ارسالی و دریافتی این گوشی را به تفکیک مخاطب و تاریخ در حافظهٔ جارویس ذخیره کن. دسترسی مخاطبان برای نمایش نام‌ها اختیاری است.")
+            Card(shape=RoundedCornerShape(24.dp)) {
+                Column(Modifier.fillMaxWidth().padding(18.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                    Text(if(ready) "حافظه آماده است" else "تحلیل روی همین گوشی",fontWeight=FontWeight.Bold)
+                    Text(if(running || ready) status.ifBlank { prefs.getString("status",null) ?: "در انتظار ادامهٔ دریافت…" }
+                        else "دسته‌بندی گفتگوها، شمارش پیام‌ها و استخراج واژه‌های پرتکرار")
+                    if(running && !ready && !failed) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    Text("بعد از تحلیل می‌توانی در چت آخرین پیام یک مخاطب را بدون اینترنت بپرسی.",style=MaterialTheme.typography.bodyMedium)
+                }
+            }
+            Text("فقط SMS، بدون چت پیام‌رسان‌ها. حذف پیامک از گوشی نسخهٔ ذخیره‌شده را پاک نمی‌کند. حذف آرشیو از بخش پیامک ممکن است.",style=MaterialTheme.typography.bodySmall)
+            Row(verticalAlignment=Alignment.CenterVertically) {
+                Text("تحلیل آنلاین در چت و Live 1",Modifier.weight(1f),fontWeight=FontWeight.Bold)
+                Switch(ai,{ai=it;voice.edit().putBoolean("searchSms",it).apply()})
+            }
+            Text("اختیاری است. هنگام پرسش، حداکثر ۳۲ پیام مرتبط برای مدل ارسال می‌شود. دریافت اولیه کاملاً محلی است.",style=MaterialTheme.typography.bodySmall)
+            if(denied) {
+                Text("مجوز خواندن پیامک داده نشد. دوباره تلاش کن یا از تنظیمات گوشی مجوز بده.",color=MaterialTheme.colorScheme.error)
+                TextButton({app.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    android.net.Uri.parse("package:"+app.packageName)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))}) {Text("تنظیمات مجوزها")}
+            }
+            if(ready) Button({enter()},Modifier.fillMaxWidth().heightIn(min=54.dp)){Text("ورود به جارویس")}
+            else {
+                if(!running || failed || status.isBlank()) Button({
+                    permissions.launch(arrayOf(Manifest.permission.READ_SMS,Manifest.permission.READ_CONTACTS))
+                },Modifier.fillMaxWidth().heightIn(min=54.dp)){Text(if(failed || denied || running)"تلاش دوباره" else "خواندن و تحلیل تمام پیامک‌ها")}
+                TextButton({enter()},Modifier.fillMaxWidth()){Text(if(running && !failed)"ورود و ادامه در پس‌زمینه" else "بعداً از بخش پیامک")}
+            }
+        }
+    }
 }
 
 @Composable
@@ -136,7 +174,7 @@ internal fun LocalThreads(app:JarvisApplication) {
                 withContext(Dispatchers.IO) {
                     androidx.work.WorkManager.getInstance(app).cancelUniqueWork(Imports.JOB).result.get()
                     app.index.clear()
-                    prefs.edit().clear().putBoolean("shown",true).apply()
+                    prefs.edit().clear().putBoolean("intro2",true).apply()
                 }
                 Imports.progress.value="آرشیو حذف شد"
                 Imports.revision.value=System.currentTimeMillis()
