@@ -12,7 +12,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.TimeUnit
 
-internal class LiveSession(key:String, model:String, instruction:String, private val sms:VoiceSms?): AutoCloseable {
+internal class LiveSession(key:String, model:String, instruction:String, private val sms:VoiceSms?,voice:String): AutoCloseable {
     companion object {
         private val client=OkHttpClient.Builder().connectTimeout(6,TimeUnit.SECONDS)
             .readTimeout(0,TimeUnit.SECONDS).pingInterval(15,TimeUnit.SECONDS).build()
@@ -22,7 +22,7 @@ internal class LiveSession(key:String, model:String, instruction:String, private
         "setup":{
             "model":"models/$model",
             "generationConfig":{"responseModalities":["AUDIO"],
-                "speechConfig":{"voiceConfig":{"prebuiltVoiceConfig":{"voiceName":"Puck"}}}},
+                "speechConfig":{"voiceConfig":{"prebuiltVoiceConfig":{"voiceName":"$voice"}}}},
             "systemInstruction":{"parts":[{}]},
             "inputAudioTranscription":{},"outputAudioTranscription":{},
             "realtimeInputConfig":{"automaticActivityDetection":{"disabled":true}}
@@ -80,10 +80,12 @@ internal class LiveSession(key:String, model:String, instruction:String, private
         val answer=StringBuilder()
         var track:AudioTrack?=null
         var written=0L
+        var waitingForToolAudio=false
+        var nudged=false
         try {
             withTimeout(90000L) {
                 while(true) {
-                    val event=withTimeoutOrNull(if(written==0L) 12000L else 8000L) { events.receive() }
+                    val event=withTimeoutOrNull(if(waitingForToolAudio) 18000L else if(written==0L) 12000L else 8000L) { events.receive() }
                         ?: throw VoiceFault("پاسخ صوتی به‌موقع نرسید")
                     val packet=JSONObject(event)
                     if(packet.has("error") || packet.has("goAway")) throw VoiceFault("جلسهٔ Gemini Live پایان یافت")
@@ -91,7 +93,8 @@ internal class LiveSession(key:String, model:String, instruction:String, private
                     if(calls!=null && sms!=null) {
                         val reply=sms.answer(calls)
                         if(!sms.allowed()) throw VoiceFault("برای پیامک قفل گوشی را باز کن")
-                        socket.send(reply)
+                        if(!socket.send(reply)) throw VoiceFault("اتصال هنگام جست‌وجو قطع شد")
+                        waitingForToolAudio=true
                     }
                     val content=packet.optJSONObject("serverContent") ?: continue
                     content.optJSONObject("inputTranscription")?.let { user.append(it.optString("text")) }
@@ -102,6 +105,7 @@ internal class LiveSession(key:String, model:String, instruction:String, private
                         if(!data.optString("mimeType").startsWith("audio/pcm")) continue
                         val pcm=Base64.decode(data.getString("data"), Base64.DEFAULT)
                         if(pcm.isEmpty()) continue
+                        waitingForToolAudio=false
                         if(track==null) {
                             track=AudioTrack.Builder()
                                 .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
@@ -123,7 +127,12 @@ internal class LiveSession(key:String, model:String, instruction:String, private
                         }
                         level((pcm.indices.step(16).maxOfOrNull { kotlin.math.abs(pcm[(it+1).coerceAtMost(pcm.lastIndex)].toInt()) } ?: 0)/128f)
                     }
-                    if(content.optBoolean("turnComplete")) break
+                    if(content.optBoolean("turnComplete")) {
+                        if(waitingForToolAudio && !nudged) {
+                            nudged=true
+                            input("""{"text":"نتیجهٔ همین جست‌وجو را حالا مستقیم و با صدا به کاربر بگو."}""")
+                        } else break
+                    }
                 }
                 if(written==0L) throw VoiceFault("مدل صوتی صدایی برنگرداند")
                 withTimeoutOrNull(2500) { while(track!!.playbackHeadPosition.toLong()<written) delay(25) }

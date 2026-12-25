@@ -29,13 +29,13 @@ private val tabs=listOf("جارویس" to Icons.Default.GraphicEq,"گفتگو" t
     "پیامک" to Icons.Default.Sms,"تماس" to Icons.Default.Call,"تنظیمات" to Icons.Default.Tune)
 
 @Composable
-fun Shell(vm:JarvisViewModel,request:()->Unit) {
+fun Shell(vm:JarvisViewModel,openAgenda:Boolean=false,request:()->Unit) {
     val app=LocalContext.current.applicationContext as JarvisApplication
     val tones=MaterialTheme.colorScheme
     val sub by vm.activeSubScreen.collectAsState()
     val audio by WakeService.state.collectAsState()
     var page by rememberSaveable {mutableIntStateOf(0)}
-    var detail by rememberSaveable {mutableStateOf("")}
+    var detail by rememberSaveable {mutableStateOf(if(openAgenda)"یادآورها" else "")}
     val stateHolder=rememberSaveableStateHolder()
     fun back() {
         when {
@@ -74,7 +74,8 @@ fun Shell(vm:JarvisViewModel,request:()->Unit) {
                         if(detail=="") Text(listOf("دستیار صوتی","تاریخچهٔ شخصی","پیام‌های گوشی","آرشیو صوتی محلی","مدل، دسترسی و ظاهر")[page],
                             color=tones.onSurfaceVariant,fontSize=11.sp)
                     }
-                    if(audio.mode!="") TextButton({page=0;detail=""}) { Text("میکروفون فعال") }
+                    if(audio.mode!="") TextButton({page=0;detail=""}) { Icon(Icons.Default.Mic,"میکروفون فعال") }
+                    if(detail=="") IconButton({detail="یادآورها"}) { Icon(Icons.Default.NotificationsActive,"یادآورها",tint=tones.primary) }
                     if(detail=="") IconButton({vm.navigateToSubScreen(if(page==1)SubScreen.MemoryManager else SubScreen.ApiManager)}) {
                         Icon(if(page==1) Icons.Default.Psychology else Icons.Default.Key,if(page==1)"حافظه" else "کلیدها",tint=tones.secondary)
                     }
@@ -87,6 +88,7 @@ fun Shell(vm:JarvisViewModel,request:()->Unit) {
                     SubScreen.ActivityLogs -> ActivityLogsScreen(vm)
                     SubScreen.SetupWizard -> SetupWizardScreen(vm,request)
                     null -> when(detail) {
+                        "یادآورها" -> Agenda(app)
                         "تنظیمات پیشرفته" -> SettingsScreen(vm)
                         "قوانین" -> RulesScreen(vm)
                         "صف پیام‌ها" -> SmsScreen(vm)
@@ -94,7 +96,7 @@ fun Shell(vm:JarvisViewModel,request:()->Unit) {
                         else -> Crossfade(page,animationSpec=tween(185),label="sections") { index ->
                             stateHolder.SaveableStateProvider(index) {
                                 when(index) {
-                                    0 -> VoiceAssistantScreen(vm)
+                                    0 -> VoiceAssistantScreen(vm) {detail="یادآورها"}
                                     1 -> Timeline(vm)
                                     2 -> Column(Modifier.fillMaxSize().padding(horizontal=16.dp)) {
                                         Row(verticalAlignment=Alignment.CenterVertically) {
@@ -105,7 +107,7 @@ fun Shell(vm:JarvisViewModel,request:()->Unit) {
                                             Text(if(auto)"خودکار" else "دستی",fontSize=12.sp)
                                             Switch(auto,vm::setAutoReplyEnabled)
                                         }
-                                        ArchiveSearch(app)
+                                        LocalThreads(app)
                                     }
                                     3 -> Box(Modifier.fillMaxSize().padding(horizontal=16.dp)) { Recordings(app) }
                                     else -> Controls(vm) {detail=it}

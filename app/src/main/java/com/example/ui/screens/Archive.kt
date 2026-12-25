@@ -27,6 +27,9 @@ internal fun normalized(s:String) = s.lowercase().replace('ي','ی').replace('ك
 
 internal data class Hit(val id:Long,val who:String,val time:String,val body:String)
 internal suspend fun search(app:JarvisApplication, person:String, word:String, day:Long?, limit:Int) = withContext(Dispatchers.IO) {
+    if(com.example.archive.Imports.prefs(app).getBoolean("ready",false)) {
+        return@withContext app.index.find(com.example.archive.Filter(person,word,day,day?.let { com.example.archive.dayAfter(it) }),limit)
+    }
     val hits = mutableListOf<Hit>()
     val names = mutableMapOf<String,String>()
     val next = Calendar.getInstance().apply { timeInMillis=day ?: 0; add(Calendar.DATE,1) }
@@ -50,14 +53,14 @@ internal suspend fun search(app:JarvisApplication, person:String, word:String, d
 }
 
 @Composable
-fun ArchiveSearch(app:JarvisApplication) {
-    var person by remember { mutableStateOf("") }
+fun ArchiveSearch(app:JarvisApplication,initial:String="") {
+    var person by remember(initial) { mutableStateOf(initial) }
     var word by remember { mutableStateOf("") }
     var day by remember { mutableStateOf<Long?>(null) }
     var limit by remember { mutableIntStateOf(40) }
     var hits by remember { mutableStateOf(emptyList<Hit>()) }
     var status by remember { mutableStateOf("") }
-    var allowed by remember { mutableStateOf(false) }
+    var allowed by remember { mutableStateOf(com.example.archive.Imports.prefs(app).getBoolean("ready",false) || app.checkSelfPermission(Manifest.permission.READ_SMS)==0) }
     var parsing by remember { mutableStateOf(false) }
     var confirm by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()

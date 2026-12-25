@@ -99,7 +99,9 @@ internal class Index(c:Context,name:String="personal-sms.db"):SQLiteOpenHelper(c
     fun find(f:Filter,limit:Int):List<Hit> {
         val args=mutableListOf<String>()
         val tests=mutableListOf<String>()
-        if(f.person.isNotBlank()) {
+        if(f.person.isNotBlank() && readableDatabase.rawQuery("SELECT 1 FROM people WHERE peer=? LIMIT 1",arrayOf(dial(f.person))).use { it.moveToFirst() }) {
+            tests+="m.peer=?";args+=dial(f.person)
+        } else if(f.person.isNotBlank()) {
             tests+="m.peer IN (SELECT peer FROM people WHERE instr(alias,?)>0 OR instr(peer,?)>0)"
             args+=normalized(f.person);args+=dial(f.person)
         }

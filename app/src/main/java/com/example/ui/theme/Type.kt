@@ -30,6 +30,9 @@ private val PersianLineHeightStyle = LineHeightStyle(
  * Line heights are generous enough for Persian diacritics without wasting space.
  */
 val Typography = Typography(
+    displayMedium = TextStyle(fontFamily = IranYekanXFontFamily, fontWeight = FontWeight.Black, fontSize = 28.sp, lineHeight = 38.sp),
+    displaySmall = TextStyle(fontFamily = IranYekanXFontFamily, fontWeight = FontWeight.ExtraBold, fontSize = 26.sp, lineHeight = 36.sp),
+    headlineSmall = TextStyle(fontFamily = IranYekanXFontFamily, fontWeight = FontWeight.ExtraBold, fontSize = 19.sp, lineHeight = 30.sp),
     displayLarge = TextStyle(
         fontFamily = IranYekanXFontFamily,
         fontWeight = FontWeight.Black,
@@ -59,7 +62,7 @@ val Typography = Typography(
     ),
     titleLarge = TextStyle(
         fontFamily = IranYekanXFontFamily,
-        fontWeight = FontWeight.Bold,
+        fontWeight = FontWeight.ExtraBold,
         fontSize = 18.sp,
         lineHeight = 26.sp,
         platformStyle = PersianPlatformStyle,
@@ -78,8 +81,8 @@ val Typography = Typography(
     titleSmall = TextStyle(
         fontFamily = IranYekanXFontFamily,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 13.sp,
-        lineHeight = 20.sp,
+        fontSize = 14.sp,
+        lineHeight = 23.sp,
         platformStyle = PersianPlatformStyle,
         lineHeightStyle = PersianLineHeightStyle,
         letterSpacing = 0.sp
@@ -96,8 +99,8 @@ val Typography = Typography(
     bodyMedium = TextStyle(
         fontFamily = IranYekanXFontFamily,
         fontWeight = FontWeight.Normal,
-        fontSize = 13.sp,
-        lineHeight = 20.sp,
+        fontSize = 14.sp,
+        lineHeight = 23.sp,
         platformStyle = PersianPlatformStyle,
         lineHeightStyle = PersianLineHeightStyle,
         letterSpacing = 0.sp
@@ -105,8 +108,8 @@ val Typography = Typography(
     bodySmall = TextStyle(
         fontFamily = IranYekanXFontFamily,
         fontWeight = FontWeight.Normal,
-        fontSize = 12.sp,
-        lineHeight = 18.sp,
+        fontSize = 13.sp,
+        lineHeight = 21.sp,
         platformStyle = PersianPlatformStyle,
         lineHeightStyle = PersianLineHeightStyle,
         letterSpacing = 0.sp

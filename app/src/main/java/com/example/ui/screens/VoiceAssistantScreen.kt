@@ -40,10 +40,10 @@ private fun Reactor(phase:String,active:Boolean,press:()->Unit) {
     val ice=MaterialTheme.colorScheme.tertiary
     val gold=MaterialTheme.colorScheme.secondary
     val color=when(phase) { "waiting","connect","prepare"->gold; "speak"->Color(0xFF91FFD5); else->ice }
-    Box(Modifier.fillMaxWidth(.78f).widthIn(max=295.dp).aspectRatio(1f),contentAlignment=Alignment.Center) {
+    Box(Modifier.widthIn(max=300.dp).fillMaxWidth(.82f).aspectRatio(1f),contentAlignment=Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val r=size.minDimension/2
-            val a=angle.value
+            val a=if(active) angle.value else 15f
             val v=power.value.coerceIn(0f,1f)
             drawCircle(Brush.radialGradient(listOf(color.copy(.4f),color.copy(.11f),Color.Transparent),radius=r))
             fun ring(scale:Float,width:Float,c:Color) = drawCircle(c,r*scale,style=Stroke(width.dp.toPx()))
@@ -81,7 +81,7 @@ private fun Reactor(phase:String,active:Boolean,press:()->Unit) {
 }
 
 @Composable
-fun VoiceAssistantScreen(vm:com.example.ui.JarvisViewModel) {
+fun VoiceAssistantScreen(vm:com.example.ui.JarvisViewModel,agenda:()->Unit) {
     val app=LocalContext.current.applicationContext as JarvisApplication
     val prefs=remember { app.getSharedPreferences("voice",0) }
     val state by WakeService.state.collectAsState()
@@ -101,6 +101,7 @@ fun VoiceAssistantScreen(vm:com.example.ui.JarvisViewModel) {
     },confirmButton={TextButton({preview=false}){Text("بستن")}})
     var pending by remember { mutableStateOf("") }
     var notice by remember { mutableStateOf("") }
+    var speaker by remember {mutableStateOf(prefs.getString("speaker","Puck") ?: "Puck")}
     var simultaneous by remember {mutableStateOf(false)}
     var sms by remember {mutableStateOf(prefs.getBoolean("searchSms",false))}
     val keys by vm.allApiKeys.collectAsState()
@@ -146,12 +147,22 @@ fun VoiceAssistantScreen(vm:com.example.ui.JarvisViewModel) {
         if(simultaneous) Text("گفتگوی هم‌زمان • آزمایشی برای فارسی. تا سه دقیقه تمام صدای میکروفون به گوگل می‌رود. هدفون پیشنهاد می‌شود. با خروج از صفحه قطع می‌شود.",color=gold,fontSize=12.sp)
         if(keys.none { it.isGemini() }) TextButton({vm.navigateToSubScreen(com.example.ui.navigation.SubScreen.ApiManager)}) {Text("اتصال به Gemini • افزودن کلید")}
         Reactor(state.phase,busy) {start(if(simultaneous) WakeService.DUPLEX else WakeService.TALK)}
-                Text(notice.ifBlank {state.status},fontSize=21.sp,fontWeight=FontWeight.Bold,color=colors.onSurface,textAlign=TextAlign.Center)
+                Text(notice.ifBlank {state.status},fontSize=20.sp,fontWeight=FontWeight.ExtraBold,color=colors.onSurface,textAlign=TextAlign.Center)
                 Text(state.detail.ifBlank {if(busy)"برای توقف، مرکز حلقه را بزن" else "بعد از بوق صحبت کن • بعد از جواب ادامه بده"},
                     color=pale,fontSize=13.sp,textAlign=TextAlign.Center)
                 if(results.isNotEmpty()) TextButton({preview=true}) {Text("مشاهده و اشتراک پیام‌های پیدا شده")}
                 if(app.getSystemService(AudioManager::class.java).getStreamVolume(AudioManager.STREAM_MUSIC)==0)
                     Text("صدای رسانه بسته است. ولوم را بالا ببر.",color=gold)
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+            OutlinedButton(agenda,Modifier.weight(1f)) {Icon(Icons.Default.Alarm,null);Spacer(Modifier.width(6.dp));Text("یادآورها")}
+            OutlinedButton({vm.navigateToSubScreen(com.example.ui.navigation.SubScreen.MemoryManager)},Modifier.weight(1f)) {Icon(Icons.Default.Psychology,null);Spacer(Modifier.width(6.dp));Text("حافظه")}
+        }
+        if(!simultaneous) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.CenterVertically) {
+            Text("صدا",fontWeight=FontWeight.Bold)
+            listOf("Puck","Charon","Kore").forEach {name->
+                FilterChip(speaker==name,{speaker=name;prefs.edit().putString("speaker",name).apply()},{Text(name,fontSize=12.sp)},enabled=!busy)
+            }
+        }
                 Surface(color=colors.surface,shape=RoundedCornerShape(24.dp),border=BorderStroke(1.dp,ice.copy(.2f))) {
                     Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
                         Text("فراخوان با صدای من",fontWeight=FontWeight.Bold,color=colors.onSurface,fontSize=17.sp)
@@ -179,12 +190,12 @@ fun VoiceAssistantScreen(vm:com.example.ui.JarvisViewModel) {
                 }
                 Text("برای تشخیص ترجیحات، متن حرفت در یک درخواست اضافه به مدل فرستاده می‌شود.",fontSize=12.sp,color=pale)
                 Row(verticalAlignment=Alignment.CenterVertically) {
-                    Text("جست‌وجوی پیامک با Live 1",Modifier.weight(1f),color=colors.onSurface)
+                    Text("جست‌وجوی پیامک با چت و Live 1",Modifier.weight(1f),color=colors.onSurface)
                     Switch(sms,{
                         if(it) allowSearch.launch(arrayOf(Manifest.permission.READ_SMS,Manifest.permission.READ_CONTACTS))
                         else {sms=false;prefs.edit().putBoolean("searchSms",false).apply()}
                     },enabled=!busy)
                 }
-                Text("فقط با قفل باز، اگر دربارهٔ پیامکی سؤال کنی، حداکثر ۲۵ نتیجهٔ مرتبط به گوگل ارسال می‌شود. برای فرستادن پیام باید خودت تأیید کنی.",fontSize=12.sp,color=pale)
+                Text("فقط با قفل باز، اگر دربارهٔ پیامکی سؤال کنی، حداکثر ۳۲ نتیجهٔ مرتبط به گوگل ارسال می‌شود. برای فرستادن پیام باید خودت تأیید کنی.",fontSize=12.sp,color=pale)
     }
 }

@@ -126,5 +126,6 @@ fun JarvisMainApp(viewModel: JarvisViewModel, openVoice:Boolean = false) {
 
     }
 
-    com.example.ui.screens.Shell(viewModel,requestAllPermissions)
+    com.example.ui.screens.Shell(viewModel,(androidx.compose.ui.platform.LocalContext.current as? android.app.Activity)?.intent?.getBooleanExtra("agenda",false)==true,requestAllPermissions)
+    com.example.ui.screens.ArchiveWelcome()
 }
