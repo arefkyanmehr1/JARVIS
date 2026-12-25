@@ -1,164 +1,115 @@
 package com.example.ui.screens
 
 import android.Manifest
-import android.content.pm.PackageManager
-import androidx.activity.compose.rememberLauncherForActivityResult
+import android.content.Intent
+import android.os.Build
+import android.speech.SpeechRecognizer
+import androidx.activity.compose.*
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.MicOff
-import androidx.compose.material.icons.filled.PowerSettingsNew
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.State
+import androidx.compose.ui.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.*
 import androidx.core.content.ContextCompat
 import com.example.JarvisApplication
-import com.example.voice.VoiceAssistantController
-import kotlinx.coroutines.MainScope
-import kotlinx.coroutines.cancel
+import com.example.voice.*
 
 @Composable
-fun VoiceAssistantScreen(onClose: () -> Unit) {
-    val context = LocalContext.current
-    val scope = remember { MainScope() }
-    val app = context.applicationContext as JarvisApplication
+fun VoiceAssistantScreen(onClose:()->Unit) {
+    val app = LocalContext.current.applicationContext as JarvisApplication
+    val prefs = remember { app.getSharedPreferences("voice",0) }
+    var phrase by remember { mutableStateOf(prefs.getString("wake","جارویس").orEmpty()) }
+    var cloud by remember { mutableStateOf(prefs.getBoolean("cloud",false)) }
+    val scope = rememberCoroutineScope()
+    val controller = remember { VoiceAssistantController(app,scope) }
     var state by remember { mutableStateOf(VoiceAssistantController.State()) }
-    val controller = remember { VoiceAssistantController(context, app.aiRepository, scope) }
-
-    val micLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) controller.start()
-        else state = state.copy(error = "برای دستیار صوتی باید مجوز میکروفون را فعال کنی.")
+    val running by WakeService.running.collectAsState()
+    var wake by remember { mutableStateOf(false) }
+    val intent = remember { Intent(app,WakeService::class.java) }
+    val enable = remember { Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(app) }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
+        if(!granted.values.all { it }) state = state.copy(status="مجوز میکروفون و اعلان را بررسی کن")
+        else if(wake) {
+            prefs.edit().putString("wake",phrase.trim()).apply()
+            runCatching { ContextCompat.startForegroundService(app,intent.putExtra("phrase",phrase.trim())) }
+                .onFailure { state=state.copy(status="شروع فراخوان ممکن نشد") }
+        } else controller.start()
     }
-
-    LaunchedEffect(Unit) {
-        controller.onState = { state = it }
+    DisposableEffect(controller) {
+        controller.onState = { state=it }
+        onDispose { controller.onState={}; controller.stop() }
     }
-
-    DisposableEffect(Unit) {
-        onDispose {
-            controller.close()
-            scope.cancel()
+    BackHandler { onClose() }
+    var page by remember { mutableIntStateOf(0) }
+    val colors = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(colors.tertiary.copy(alpha=.09f),colors.background))).padding(horizontal=18.dp)) {
+        Row(Modifier.fillMaxWidth().height(60.dp),verticalAlignment=Alignment.CenterVertically) {
+            Text("J A R V I S",Modifier.weight(1f),color=colors.secondary,fontWeight=FontWeight.Bold,letterSpacing=3.sp)
+            IconButton(onClick=onClose) { Icon(Icons.Default.Close,"بستن") }
         }
-    }
-
-    Column(
-        modifier = Modifier.fillMaxSize().padding(20.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onClose) {
-                Icon(Icons.Default.PowerSettingsNew, "بستن")
-            }
-            Text("دستیار صوتی JARVIS", fontWeight = FontWeight.Bold, fontSize = 20.sp, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
-            Spacer(Modifier.size(48.dp))
-        }
-
-        Text("Gemini • Voice Assistant", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
-        Spacer(Modifier.height(24.dp))
-
-        androidx.compose.foundation.layout.Box(
-            modifier = Modifier
-                .size(210.dp)
-                .clip(CircleShape)
-                .background(Brush.radialGradient(listOf(MaterialTheme.colorScheme.primary.copy(alpha = .35f), Color.Transparent))),
-            contentAlignment = Alignment.Center
-        ) {
-            androidx.compose.foundation.layout.Box(
-                modifier = Modifier.size(if (state.listening) 150.dp else 130.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    if (state.listening) Icons.Default.Mic else Icons.Default.MicOff,
-                    null,
-                    modifier = Modifier.size(64.dp),
-                    tint = MaterialTheme.colorScheme.primary
-                )
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+            listOf("گفتگو","پیامک‌ها","ضبط‌ها").forEachIndexed { i,title ->
+                FilterChip(page==i,{controller.stop(); page=i},{Text(title)},Modifier.weight(1f))
             }
         }
-
-        Spacer(Modifier.height(20.dp))
-        Text(state.status, fontWeight = FontWeight.SemiBold)
-        state.error?.let {
-            Text(it, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
-        }
-
-        Spacer(Modifier.height(20.dp))
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(18.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-        ) {
-            Column(Modifier.padding(16.dp)) {
-                Text("شما", fontWeight = FontWeight.Bold)
-                Text(state.userText.ifBlank { "هنوز چیزی نگفته‌ای." }, modifier = Modifier.padding(top = 6.dp))
-                Spacer(Modifier.height(14.dp))
-                Text("JARVIS", fontWeight = FontWeight.Bold)
-                Text(state.assistantText.ifBlank { "منتظر فرمان صوتی…" }, modifier = Modifier.padding(top = 6.dp))
-            }
-        }
-
-        Spacer(Modifier.weight(1f))
-
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedButton(onClick = { controller.stop() }) {
-                Text("توقف")
-            }
-
-            Button(
-                onClick = {
-                    if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                        controller.start()
-                    } else {
-                        micLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                    }
+        if(page==1) { ArchiveSearch(app); return@Column }
+        if(page==2) { Recordings(app); return@Column }
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical=12.dp),
+            horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(14.dp)) {
+            val pulse: State<Float> = if(state.busy) rememberInfiniteTransition(label="voice").animateFloat(.35f,1f,
+                infiniteRepeatable(tween(880),RepeatMode.Reverse), label="pulse") else remember { mutableFloatStateOf(.45f) }
+            Box(Modifier.size(174.dp),contentAlignment=Alignment.Center) {
+                Canvas(Modifier.fillMaxSize()) {
+                    val r = size.minDimension/2
+                    drawCircle(Brush.radialGradient(listOf(colors.tertiary.copy(alpha=.25f*pulse.value),Color.Transparent)))
+                    drawCircle(colors.tertiary.copy(alpha=pulse.value),r*.83f,style=Stroke(1.dp.toPx()))
+                    repeat(60) { i -> drawArc(if(i%5==0) colors.secondary else colors.tertiary.copy(alpha=.42f),i*6f,3f,false,style=Stroke(if(i%5==0) 4.dp.toPx() else 1.dp.toPx())) }
                 }
-            ) {
-                Icon(Icons.Default.Mic, null)
-                Spacer(Modifier.size(8.dp))
-                Text(if (state.listening) "در حال گوش دادن…" else "صحبت با JARVIS")
+                FilledIconButton({
+                    if(state.busy) controller.stop() else { wake=false; ask.launch(arrayOf(Manifest.permission.RECORD_AUDIO)) }
+                },Modifier.size(104.dp), enabled=!running,shape=CircleShape) {
+                    Icon(if(state.busy) Icons.Default.Stop else Icons.Default.Mic, if(state.busy)"توقف" else "گفتگو",Modifier.size(42.dp))
+                }
             }
+            Text(if(running) "منتظر «$phrase»" else state.status,style=MaterialTheme.typography.titleMedium)
+            if(state.userText.isNotBlank()) Text(state.userText,color=colors.onSurfaceVariant)
+            if(state.assistantText.isNotBlank()) Card(Modifier.fillMaxWidth().animateContentSize()) {
+                SelectionContainerText(state.assistantText)
+                TextButton(onClick={androidx.core.content.ContextCompat.startActivity(app,Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,state.assistantText),null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),null)}) { Text("اشتراک پاسخ") }
+            }
+            HorizontalDivider()
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                Text("صدای طبیعی Gemini",Modifier.weight(1f),fontWeight=FontWeight.Bold)
+                Switch(cloud,{cloud=it;prefs.edit().putBoolean("cloud",it).apply()})
+            }
+            Text("با فعال‌سازی، متن پاسخ برای تبدیل به صدا به گوگل فرستاده می‌شود. در صورت خطا از صدای گوشی استفاده می‌شود.",style=MaterialTheme.typography.bodySmall)
+            OutlinedTextField(phrase,{phrase=it.take(40)},Modifier.fillMaxWidth(),enabled=!running,singleLine=true,label={Text("عبارت فراخوان")})
+            OutlinedButton({
+                if(running) app.stopService(intent)
+                else {
+                    wake=true
+                    ask.launch(if(Build.VERSION.SDK_INT>=33) arrayOf(Manifest.permission.RECORD_AUDIO,Manifest.permission.POST_NOTIFICATIONS) else arrayOf(Manifest.permission.RECORD_AUDIO))
+                }
+            },Modifier.fillMaxWidth(),enabled=running || (enable && phrase.isNotBlank() && !state.busy)) {
+                Text(if(running) "توقف فراخوان" else "فعال‌سازی فراخوان آزمایشی")
+            }
+            Text(if(enable) "فقط با قفل باز و بستهٔ فارسی آفلاین. میکروفون در پس‌زمینه فعال می‌ماند و مصرف باتری بیشتر می‌شود." else "تشخیص محلی گفتار روی این دستگاه در دسترس نیست.",style=MaterialTheme.typography.bodySmall)
         }
-
-        Spacer(Modifier.height(10.dp))
-        Text(
-            "گفتار فارسی → Gemini → پاسخ صوتی فارسی",
-            fontSize = 11.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center
-        )
     }
+}
+@Composable
+private fun SelectionContainerText(value:String) {
+    androidx.compose.foundation.text.selection.SelectionContainer { Text(value,Modifier.padding(16.dp),lineHeight=27.sp) }
 }

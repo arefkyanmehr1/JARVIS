@@ -82,5 +82,6 @@
                 android:value="AI reasoning, conversation background analysis and scheduled SMS auto-reply timers" />
         </service>
 
+        <service android:name=".voice.WakeService" android:exported="false" android:foregroundServiceType="microphone" />
     </application>
 </manifest>

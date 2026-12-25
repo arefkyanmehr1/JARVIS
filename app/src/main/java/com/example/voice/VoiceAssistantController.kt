@@ -1,124 +1,144 @@
 package com.example.voice
 
-import android.content.Context
-import android.content.Intent
-import android.speech.RecognitionListener
-import android.speech.RecognizerIntent
-import android.speech.SpeechRecognizer
-import android.speech.tts.TextToSpeech
-import com.example.data.repository.AiRepository
+import android.app.KeyguardManager
+import android.content.*
+import android.media.MediaPlayer
+import android.os.*
+import android.speech.*
+import android.speech.tts.*
+import com.example.*
 import com.example.data.repository.AiResult
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.*
+import java.io.File
 import java.util.Locale
 
-class VoiceAssistantController(
-    private val context: Context,
-    private val aiRepository: AiRepository,
-    private val scope: CoroutineScope
-) {
-    data class State(
-        val listening: Boolean = false,
-        val thinking: Boolean = false,
-        val status: String = "آماده",
-        val userText: String = "",
-        val assistantText: String = "",
-        val error: String? = null
-    )
-
-    var onState: ((State) -> Unit)? = null
+class VoiceAssistantController(private val app: JarvisApplication, private val scope: CoroutineScope) {
+    data class State(val status:String="آماده", val userText:String="", val assistantText:String="", val busy:Boolean=false)
     private var state = State()
+    var onState: (State)->Unit = {}
+    var onIdle: (Boolean)->Unit = {}
     private var recognizer: SpeechRecognizer? = null
+    private var job: Job? = null
+    private var player: MediaPlayer? = null
     private var tts: TextToSpeech? = null
+    private var generation = 0
+    private var file: File? = null
+    private var background = false
+    private fun locked() = background && app.getSystemService(KeyguardManager::class.java).isDeviceLocked
+    private fun emit(next: State) { state = next; onState(next) }
 
-    fun start() {
-        if (!SpeechRecognizer.isRecognitionAvailable(context)) {
-            emit(state.copy(error = "تشخیص گفتار روی این دستگاه در دسترس نیست."))
-            return
-        }
-        if (recognizer == null) {
-            recognizer = SpeechRecognizer.createSpeechRecognizer(context).apply {
-                setRecognitionListener(object : RecognitionListener {
-                    override fun onReadyForSpeech(params: android.os.Bundle?) { emit(state.copy(listening = true, status = "گوش می‌دهم…", error = null)) }
-                    override fun onBeginningOfSpeech() {}
-                    override fun onRmsChanged(rmsdB: Float) {}
-                    override fun onBufferReceived(buffer: ByteArray?) {}
-                    override fun onEndOfSpeech() { emit(state.copy(listening = false, status = "در حال تحلیل…", thinking = true)) }
-                    override fun onError(error: Int) { emit(state.copy(listening = false, thinking = false, status = "آماده", error = "تشخیص گفتار خطا داد: " + error)) }
-                    override fun onResults(results: android.os.Bundle?) {
-                        val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
-                        if (text.isBlank()) {
-                            emit(state.copy(listening = false, thinking = false, status = "آماده", error = "صدایی به متن تبدیل نشد."))
-                            return
-                        }
-                        emit(state.copy(listening = false, thinking = true, status = "در حال پاسخ…", userText = text, error = null))
-                        answer(text)
-                    }
-                    override fun onPartialResults(partialResults: android.os.Bundle?) {
-                        val text = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
-                        if (text.isNotBlank()) emit(state.copy(userText = text))
-                    }
-                    override fun onEvent(eventType: Int, params: android.os.Bundle?) {}
-                })
-            }
-        }
-
-        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "fa-IR")
-            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
-        }
-        recognizer?.startListening(intent)
-    }
-
-    private fun answer(text: String) {
-        scope.launch(Dispatchers.IO) {
-            val result = aiRepository.generateResponse(
-                prompt = text,
-                conversationContext = emptyList(),
-                customSystemInstruction = "تو JARVIS هستی. این یک گفت‌وگوی صوتی با صاحب گوشی است. پاسخ فارسی، طبیعی، کوتاه و دقیق بده. اگر کاربر فقط یک فرمان ساده یا سؤال مشخص دارد، مستقیم پاسخ بده."
-            )
-            val response = when (result) {
-                is AiResult.Success -> result.text.trim()
-                is AiResult.Error -> "متأسفم، فعلاً نتوانستم به Gemini وصل شوم: " + result.message
-            }
-            emit(state.copy(thinking = false, status = "آماده", assistantText = response))
-            speak(response)
-        }
-    }
-
-    private fun speak(text: String) {
-        if (tts == null) {
-            tts = TextToSpeech(context) { status ->
-                if (status == TextToSpeech.SUCCESS) {
-                    tts?.language = Locale("fa", "IR")
-                    tts?.setSpeechRate(0.95f)
-                    tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "jarvis_voice")
+    fun start(wake:String? = null) {
+        stop()
+        background = wake != null
+        val token = generation
+        emit(State(if (background) "منتظر فراخوان" else "گوش می‌دم…", busy=true))
+        try {
+            val engine = if (wake != null && Build.VERSION.SDK_INT >= 31)
+                SpeechRecognizer.createOnDeviceSpeechRecognizer(app)
+            else SpeechRecognizer.createSpeechRecognizer(app)
+            recognizer = engine
+            engine.setRecognitionListener(object: RecognitionListener {
+                override fun onReadyForSpeech(params:Bundle?) {}
+                override fun onBeginningOfSpeech() {}
+                override fun onRmsChanged(rmsdB:Float) {}
+                override fun onBufferReceived(buffer:ByteArray?) {}
+                override fun onEndOfSpeech() {}
+                override fun onEvent(eventType:Int,params:Bundle?) {}
+                override fun onError(error:Int) {
+                    if(token != generation) return
+                    val normal = error == 6 || error == 7
+                    finish(if(normal) "صدایی دریافت نشد" else "تشخیص گفتار در دسترس نیست ($error)", !normal)
                 }
+                override fun onPartialResults(partialResults:Bundle?) {
+                    if(token == generation && !background) emit(state.copy(userText=words(partialResults)))
+                }
+                override fun onResults(results:Bundle?) {
+                    if(token != generation) return
+                    val raw = words(results)
+                    if (locked() || raw.isEmpty() || (wake != null && !matchesWake(raw,wake))) {
+                        finish("آماده"); return
+                    }
+                    val text = if(wake == null) raw else raw.drop(wake.length).trimStart(' ', '،', ',','؟')
+                    if(text.isBlank()) {
+                        start("")
+                        return
+                    }
+                    emit(State("دارم فکر می‌کنم…",text,busy=true))
+                    job = scope.launch {
+                        try {
+                            when(val result = app.converse(text,true)) {
+                                is AiResult.Error -> finish(result.message)
+                                is AiResult.Success -> {
+                                    if(locked()) { finish("گوشی قفل است"); return@launch }
+                                    emit(state.copy(status="آماده‌سازی صدا…",assistantText=result.text))
+                                    val audio = if(app.getSharedPreferences("voice",0).getBoolean("cloud",false))
+                                        runCatching { GeminiSpeech.synthesize(app,result.text) }.getOrNull() else null
+                                    ensureActive()
+                                    if (locked()) finish("گوشی قفل است")
+                                    else if(audio == null || !play(audio,token)) local(result.text, token)
+                                }
+                            }
+                        } catch(e:CancellationException) { throw e }
+                          catch(_:Exception) { finish("پاسخ آماده نشد") }
+                    }
+                }
+            })
+            engine.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "fa-IR")
+                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, !background)
+            })
+        } catch(_:Exception) { finish("دسترسی یا موتور تشخیص گفتار را بررسی کن", true) }
+    }
+    private fun words(b:Bundle?) = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty().trim()
+
+    private suspend fun play(bytes:ByteArray, token:Int):Boolean = runCatching {
+        val f = File.createTempFile("speech", ".wav",app.cacheDir)
+        file = f
+        withContext(Dispatchers.IO) { f.writeBytes(bytes) }
+        val p = MediaPlayer()
+        player = p
+        p.setDataSource(f.absolutePath)
+        p.setOnPreparedListener { if(token == generation && !locked()) it.start() else if(token==generation) finish("قفل") }
+        p.setOnCompletionListener { if(token == generation) finish("آماده") }
+        p.setOnErrorListener { _,_,_ -> if(token == generation) local(state.assistantText,token); true }
+        p.prepareAsync()
+        emit(state.copy(status="صدای Gemini"))
+        true
+    }.getOrElse { currentCoroutineContext().ensureActive(); false }
+
+    private fun local(text:String, token:Int) {
+        emit(state.copy(status="صدای گوشی"))
+        tts = TextToSpeech(app) { status -> scope.launch {
+            if(token != generation) return@launch
+            val engine = tts ?: return@launch
+            if(locked() || status != TextToSpeech.SUCCESS || engine.setLanguage(Locale("fa","IR")) < 0) {
+                finish("صدای فارسی گوشی آماده نیست"); return@launch
             }
-        } else {
-            tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "jarvis_voice")
-        }
+            engine.setOnUtteranceProgressListener(object: UtteranceProgressListener() {
+                override fun onStart(id:String?) {}
+                override fun onDone(id:String?) { scope.launch { if(token == generation) finish("آماده") } }
+                override fun onError(id:String?) { scope.launch { if(token == generation) finish("خطای پخش") } }
+            })
+            if(engine.speak(text.take(3900),TextToSpeech.QUEUE_FLUSH,null,"voice") == TextToSpeech.ERROR) finish("خطای پخش")
+        } }
     }
-
+    private fun finish(status:String, fatal:Boolean=false) {
+        stop()
+        emit(state.copy(status=status))
+        onIdle(fatal)
+    }
     fun stop() {
-        recognizer?.stopListening()
-        tts?.stop()
-        emit(state.copy(listening = false, thinking = false, status = "آماده"))
-    }
-
-    fun close() {
-        recognizer?.destroy()
-        recognizer = null
-        tts?.stop()
-        tts?.shutdown()
-        tts = null
-    }
-
-    private fun emit(next: State) {
-        state = next
-        onState?.invoke(next)
+        generation++
+        job?.cancel()
+        recognizer?.destroy(); recognizer=null
+        player?.release(); player=null
+        file?.delete(); file=null
+        tts?.stop(); tts?.shutdown(); tts=null
+        emit(state.copy(status="آماده",busy=false))
     }
 }
+
+internal fun matchesWake(text:String, phrase:String):Boolean =
+    phrase.isEmpty() || (text.startsWith(phrase,true) &&
+        (text.length == phrase.length || text[phrase.length] in " ،,؟"))

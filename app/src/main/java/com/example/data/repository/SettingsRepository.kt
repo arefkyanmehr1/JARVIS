@@ -42,10 +42,10 @@ class SettingsRepository(private val appSettingDao: AppSettingDao) {
     }
 
     fun isAutoReplyEnabled(): Flow<Boolean> =
-        appSettingDao.observeSetting(KEY_AUTO_REPLY_ENABLED).map { it?.toBooleanStrictOrNull() ?: true }
+        appSettingDao.observeSetting(KEY_AUTO_REPLY_ENABLED).map { it?.toBooleanStrictOrNull() ?: false }
 
     suspend fun isAutoReplyEnabledDirect(): Boolean =
-        appSettingDao.getSetting(KEY_AUTO_REPLY_ENABLED)?.toBooleanStrictOrNull() ?: true
+        appSettingDao.getSetting(KEY_AUTO_REPLY_ENABLED)?.toBooleanStrictOrNull() ?: false
 
     suspend fun setAutoReplyEnabled(enabled: Boolean) {
         appSettingDao.setSetting(AppSettingEntity(KEY_AUTO_REPLY_ENABLED, enabled.toString()))
