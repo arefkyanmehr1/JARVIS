@@ -34,11 +34,14 @@ internal fun Index.lastFor(text:String):String? {
     return hit.who+" • "+hit.time+"\n"+hit.body
 }
 
-internal fun localArchiveReady(app:JarvisApplication):Boolean {
-    if(app.getSystemService(KeyguardManager::class.java).isDeviceLocked) return false
-    if(app.checkSelfPermission(Manifest.permission.READ_SMS)!=PackageManager.PERMISSION_GRANTED) return false
-    return Imports.prefs(app).getBoolean("ready",false)
+internal fun localAccessIssue(app:JarvisApplication):String? = when {
+    app.getSystemService(KeyguardManager::class.java).isDeviceLocked->"برای مشاهدهٔ آرشیو قفل گوشی را باز کن."
+    app.checkSelfPermission(Manifest.permission.READ_SMS)!=PackageManager.PERMISSION_GRANTED->"مجوز خواندن پیامک خاموش است. در بخش پیامک روی «تحلیل و دریافت تمام پیامک‌ها» بزن."
+    else->null
 }
+
+internal fun localArchiveReady(app:JarvisApplication):Boolean =
+    localAccessIssue(app)==null && Imports.prefs(app).getBoolean("ready",false)
 
 internal suspend fun JarvisApplication.localAnswer(text:String):String?=withContext(Dispatchers.IO) {
     val q=normalized(text)
