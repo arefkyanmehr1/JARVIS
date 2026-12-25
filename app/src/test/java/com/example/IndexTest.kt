@@ -23,7 +23,7 @@ class IndexTest {
             for(i in 0 until 250) {
                 val batch=(1..400).map { n ->
                     val id=i*400L+n
-                    Row(id,"p"+(id%50),if(id==2L)"جلسه فردا" else "پیام $id",t+id*60000,id%3==0L)
+                    Row(id,"p"+(id%50),if(id==2L)"جلسه فردا" else "برنامه مسابقات $id",t+id*60000,id%3==0L)
                 }
                 db.append(batch,names)
                 if(i==0) db.append(batch,names)
@@ -32,11 +32,22 @@ class IndexTest {
             assertEquals(100000L,db.count())
             assertEquals(100000L,db.lastId())
             assertEquals(50,db.peers().size)
+            assertTrue("مسابقات" in db.peers("سارا").single().hints)
+            assertFalse(db.pending())
             assertEquals(2000,db.peers("سارا").single().count)
             assertEquals(2L,db.find(Filter("سارا","جلسه",t,t+600000),10).single().id)
             assertEquals(99951L,db.find(Filter("علي مهرابي",last=true),20).first().id)
             assertEquals("علی مهرابی",db.resolve("آخرین مکالمه من و علی مهرابی چی بود؟"))
             assertTrue(db.find(Filter("سارا","جلسه",t+600000),10).isEmpty())
+            db.append(listOf(Row(100001L,"p1","یک درخواست جدید",t+120000L*60000,true)),names)
+            assertTrue(db.pending())
+            db.analyze(names)
+            assertEquals(2000,db.peers("سارا").single().count)
+            assertEquals(2001,db.peers("علی مهرابی").single().count)
+            assertEquals(100001L,db.find(Filter("علی مهرابی",last=true),25).single().id)
+            db.append(listOf(Row(100002L,"p99","نشانی",t,false)),mapOf("p99" to "سارا محمدی"))
+            assertEquals(listOf("p2"),db.matchingPeople("سارا"))
+            assertEquals(2,db.matchingPeople("سار").size)
         } finally {db.close();app.deleteDatabase("fixture.db")}
     }
 }

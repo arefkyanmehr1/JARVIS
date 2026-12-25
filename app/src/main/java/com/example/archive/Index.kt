@@ -8,7 +8,7 @@ import com.example.ui.screens.normalized
 import com.example.ui.screens.Hit
 
 internal data class Row(val id:Long,val peer:String,val body:String,val time:Long,val sent:Boolean)
-internal data class Peer(val key:String,val name:String,val count:Int,val last:Long,val days:Int)
+internal data class Peer(val key:String,val name:String,val count:Int,val last:Long,val days:Int,val hints:String,val sent:Int)
 internal data class Filter(val person:String="",val word:String="",val from:Long?=null,val until:Long?=null,val last:Boolean=false)
 internal fun dial(value:String):String {
     val s=normalized(value)
@@ -22,9 +22,9 @@ internal fun startDay(offset:Int=0):Long=Calendar.getInstance().apply {
     set(Calendar.HOUR_OF_DAY,0);set(Calendar.MINUTE,0);set(Calendar.SECOND,0);set(Calendar.MILLISECOND,0);add(Calendar.DATE,offset)
 }.timeInMillis
 
-internal class Index(c:Context,name:String="personal-sms.db"):SQLiteOpenHelper(c,name,null,1) {
+internal class Index(c:Context,name:String="personal-sms.db"):SQLiteOpenHelper(c,name,null,2) {
     init { setWriteAheadLoggingEnabled(true) }
-    override fun onUpgrade(db:SQLiteDatabase,old:Int,new:Int)=Unit
+    override fun onUpgrade(db:SQLiteDatabase,old:Int,new:Int) {if(old<2) Topics.schema(db)}
     override fun onCreate(db:SQLiteDatabase) {
         db.execSQL("CREATE TABLE people(peer TEXT PRIMARY KEY,label TEXT NOT NULL,alias TEXT NOT NULL)")
         db.execSQL("CREATE TABLE msg(id INTEGER PRIMARY KEY,peer TEXT NOT NULL,body TEXT NOT NULL,ts INTEGER NOT NULL,sent INTEGER NOT NULL)")
@@ -34,14 +34,16 @@ internal class Index(c:Context,name:String="personal-sms.db"):SQLiteOpenHelper(c
         db.execSQL("CREATE TABLE days(peer TEXT,day TEXT,total INTEGER,last INTEGER,PRIMARY KEY(peer,day))")
         db.execSQL("CREATE TABLE marker(id INTEGER NOT NULL)")
         db.execSQL("INSERT INTO marker VALUES(0)")
+        Topics.schema(db)
     }
     fun lastId()=readableDatabase.compileStatement("SELECT id FROM marker").use { it.simpleQueryForLong() }
+    fun pending()=readableDatabase.compileStatement("SELECT EXISTS(SELECT 1 FROM dirty)").use { it.simpleQueryForLong()!=0L }
     fun count()=readableDatabase.compileStatement("SELECT count(*) FROM msg").use { it.simpleQueryForLong() }
     fun clear() {
         val db=writableDatabase
         db.beginTransactionNonExclusive()
         try {
-            for(t in listOf("msg","terms","days","people")) db.execSQL("DELETE FROM $t")
+            for(t in listOf("msg","terms","days","people","dirty","insights")) db.execSQL("DELETE FROM $t")
             db.execSQL("UPDATE marker SET id=0")
             db.setTransactionSuccessful()
         } finally {db.endTransaction()}
@@ -76,9 +78,7 @@ internal class Index(c:Context,name:String="personal-sms.db"):SQLiteOpenHelper(c
         val db=writableDatabase
         db.beginTransactionNonExclusive()
         try {
-            db.execSQL("DELETE FROM days")
-            db.execSQL("""INSERT INTO days SELECT peer,strftime('%Y%m%d',ts/1000,'unixepoch','localtime'),count(*),max(ts)
-                FROM msg GROUP BY peer,strftime('%Y%m%d',ts/1000,'unixepoch','localtime')""")
+            Topics.update(db)
             db.compileStatement("UPDATE people SET label=?,alias=? WHERE peer=?").use { stmt ->
                 names.forEach { (key,name) ->
                     stmt.bindString(1,name);stmt.bindString(2,normalized(name));stmt.bindString(3,key);stmt.executeUpdateDelete()
@@ -89,12 +89,24 @@ internal class Index(c:Context,name:String="personal-sms.db"):SQLiteOpenHelper(c
     }
     fun peers(q:String="",limit:Int=80):List<Peer> {
         val result=mutableListOf<Peer>()
-        readableDatabase.rawQuery("""SELECT d.peer,p.label,sum(d.total),max(d.last),count(*) FROM days d JOIN people p ON p.peer=d.peer
+        readableDatabase.rawQuery("""SELECT d.peer,p.label,sum(d.total),max(d.last),count(*),coalesce(i.hints,''),coalesce(i.outgoing,0) FROM days d JOIN people p ON p.peer=d.peer LEFT JOIN insights i ON i.peer=d.peer
             WHERE instr(p.alias,?)>0 OR instr(d.peer,?)>0 GROUP BY d.peer ORDER BY max(d.last) DESC LIMIT ?""",
             arrayOf(normalized(q),dial(q),limit.toString())).use { c ->
-            while(c.moveToNext()) result.add(Peer(c.getString(0),c.getString(1),c.getInt(2),c.getLong(3),c.getInt(4)))
+            while(c.moveToNext()) result.add(Peer(c.getString(0),c.getString(1),c.getInt(2),c.getLong(3),c.getInt(4),c.getString(5),c.getInt(6)))
         }
         return result
+    }
+    fun matchingPeople(name:String):List<String> {
+        if(name.isBlank()) return emptyList()
+        val results=mutableListOf<String>()
+        val alias=normalized(name)
+        readableDatabase.rawQuery("SELECT peer FROM people WHERE alias=? OR peer=? LIMIT 2",arrayOf(alias,dial(name))).use { c ->
+            while(c.moveToNext()) results.add(c.getString(0))
+        }
+        if(results.isEmpty()) readableDatabase.rawQuery("SELECT peer FROM people WHERE instr(alias,?)>0 OR instr(peer,?)>0 LIMIT 2",arrayOf(alias,dial(name))).use { c ->
+            while(c.moveToNext()) results.add(c.getString(0))
+        }
+        return results
     }
     fun find(f:Filter,limit:Int):List<Hit> {
         val args=mutableListOf<String>()

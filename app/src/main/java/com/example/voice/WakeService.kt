@@ -32,7 +32,7 @@ class WakeService: Service() {
     private var task:Job?=null
     private val manager by lazy { getSystemService(NotificationManager::class.java) }
     private val locked get()=getSystemService(KeyguardManager::class.java).isDeviceLocked
-    private val greet by lazy { File(cacheDir,"wake-ack.wav") }
+    private val greet get()= File(cacheDir,"wake-"+GeminiSpeech.speaker(app)+".wav")
     private val serviceLock by lazy { getSystemService(PowerManager::class.java)
         .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"Jarvis:voice").apply { setReferenceCounted(false) } }
     private val screen=object:BroadcastReceiver() {
@@ -192,7 +192,7 @@ class WakeService: Service() {
     private suspend fun connect(secret:String,system:String,sms:VoiceSms?):LiveSession {
         var error=VoiceFault("اتصال صوتی ناموفق بود")
         for(model in listOf("gemini-live-1","gemini-4-live")) {
-            val live=LiveSession(secret,model,system,sms,prefs.getString("speaker","Puck") ?: "Puck")
+            val live=LiveSession(secret,model,system,sms,GeminiSpeech.speaker(app))
             try { live.ready(); return live }
             catch(e:VoiceFault) { live.close(); error=e }
             catch(e:Exception) { live.close(); throw e }

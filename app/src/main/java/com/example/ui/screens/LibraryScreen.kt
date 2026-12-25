@@ -31,6 +31,7 @@ internal fun ArchiveWelcome() {
         if(grants[Manifest.permission.READ_SMS]==true) {
             app.getSharedPreferences("voice",0).edit().putBoolean("searchSms",ai).apply()
             Imports.start(app)
+            com.example.service.JarvisBackgroundService.start(app)
         } else Imports.progress.value="مجوز خواندن پیامک داده نشد"
         dismiss()
     }
@@ -63,8 +64,8 @@ internal fun LocalThreads(app:JarvisApplication) {
     val scope=rememberCoroutineScope()
     val ask=rememberLauncherForActivityResult(RequestMultiplePermissions()) { grants ->
         if(grants[Manifest.permission.READ_SMS]==true) {
-            Imports.start(app);enabled=true
-            com.example.service.JarvisBackgroundService.start(app)
+            Imports.start(app)
+            com.example.service.JarvisBackgroundService.start(app);enabled=true
         } else error="مجوز خواندن پیامک لازم است"
     }
     LaunchedEffect(revision,query,limit) {
@@ -116,6 +117,8 @@ internal fun LocalThreads(app:JarvisApplication) {
                     }
                     Column(Modifier.weight(1f)) {
                         Text(peer.name,fontWeight=FontWeight.Bold)
+                        if(peer.hints.isNotBlank()) Text(peer.hints,style=MaterialTheme.typography.labelMedium,color=colors.secondary,maxLines=2)
+                        Text("ارسال ${peer.sent}    دریافت ${peer.count-peer.sent}",style=MaterialTheme.typography.labelMedium)
                         Text("${peer.count} پیام • ${peer.days} روز",color=colors.onSurfaceVariant,style=MaterialTheme.typography.bodySmall)
                     }
                     Text(java.text.DateFormat.getDateInstance(java.text.DateFormat.SHORT).format(Date(peer.last)),style=MaterialTheme.typography.labelMedium)

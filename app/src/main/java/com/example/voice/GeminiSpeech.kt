@@ -10,6 +10,9 @@ import org.json.*
 import java.util.concurrent.TimeUnit
 
 object GeminiSpeech {
+    fun speaker(app:JarvisApplication):String =
+        app.getSharedPreferences("voice",0).getString("speaker","Puck")?.takeIf { it in listOf("Puck","Kore","Charon") } ?: "Puck"
+
     private val client = OkHttpClient.Builder().callTimeout(9, TimeUnit.SECONDS).build()
 
     suspend fun synthesize(app: JarvisApplication, text: String): ByteArray? = withContext(Dispatchers.IO) {
@@ -21,6 +24,7 @@ object GeminiSpeech {
             "response_format":{"type":"audio"},
             "generation_config":{"speech_config":[{"voice":"Charon"}]}
         }""")
+        body.getJSONObject("generation_config").getJSONArray("speech_config").getJSONObject(0).put("voice",speaker(app))
         body.getJSONArray("input").getJSONObject(0).getJSONArray("content").getJSONObject(0).put("text",text)
         val request = Request.Builder().url("https://generativelanguage.googleapis.com/v1beta/interactions")
             .header("x-goog-api-key",key.apiKey.trim())

@@ -35,15 +35,14 @@ private val pale=Color(0xFFA7BDCE)
 private fun Reactor(phase:String,active:Boolean,press:()->Unit) {
     val input by WakeService.level.collectAsState()
     val power=animateFloatAsState(input, tween(100),label="level")
-    val motion=rememberInfiniteTransition(label="reactor")
-    val angle=motion.animateFloat(0f,360f,infiniteRepeatable(tween(18000,easing=LinearEasing)),label="sweep")
+    val angle=if(active) rememberInfiniteTransition(label="reactor").animateFloat(0f,360f,infiniteRepeatable(tween(18000,easing=LinearEasing)),label="sweep") else null
     val ice=MaterialTheme.colorScheme.tertiary
     val gold=MaterialTheme.colorScheme.secondary
     val color=when(phase) { "waiting","connect","prepare"->gold; "speak"->Color(0xFF91FFD5); else->ice }
     Box(Modifier.widthIn(max=300.dp).fillMaxWidth(.82f).aspectRatio(1f),contentAlignment=Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val r=size.minDimension/2
-            val a=if(active) angle.value else 15f
+            val a=angle?.value ?: 15f
             val v=power.value.coerceIn(0f,1f)
             drawCircle(Brush.radialGradient(listOf(color.copy(.4f),color.copy(.11f),Color.Transparent),radius=r))
             fun ring(scale:Float,width:Float,c:Color) = drawCircle(c,r*scale,style=Stroke(width.dp.toPx()))
@@ -85,6 +84,8 @@ fun VoiceAssistantScreen(vm:com.example.ui.JarvisViewModel,agenda:()->Unit) {
     val app=LocalContext.current.applicationContext as JarvisApplication
     val prefs=remember { app.getSharedPreferences("voice",0) }
     val state by WakeService.state.collectAsState()
+    val archiveRevision by com.example.archive.Imports.revision.collectAsState()
+    val archiveStatus by com.example.archive.Imports.progress.collectAsState()
     val busy=state.mode.isNotEmpty()
     val results by com.example.voice.VoiceSms.latest.collectAsState()
     var preview by remember { mutableStateOf(false) }
@@ -103,7 +104,7 @@ fun VoiceAssistantScreen(vm:com.example.ui.JarvisViewModel,agenda:()->Unit) {
     var notice by remember { mutableStateOf("") }
     var speaker by remember {mutableStateOf(prefs.getString("speaker","Puck") ?: "Puck")}
     var simultaneous by remember {mutableStateOf(false)}
-    var sms by remember {mutableStateOf(prefs.getBoolean("searchSms",false))}
+    var sms by remember(archiveRevision, archiveStatus) {mutableStateOf(prefs.getBoolean("searchSms",false))}
     val keys by vm.allApiKeys.collectAsState()
     val allowSearch=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         sms=it[Manifest.permission.READ_SMS]==true
@@ -145,6 +146,7 @@ fun VoiceAssistantScreen(vm:com.example.ui.JarvisViewModel,agenda:()->Unit) {
             }
         }
         if(simultaneous) Text("گفتگوی هم‌زمان • آزمایشی برای فارسی. تا سه دقیقه تمام صدای میکروفون به گوگل می‌رود. هدفون پیشنهاد می‌شود. با خروج از صفحه قطع می‌شود.",color=gold,fontSize=12.sp)
+        if(archiveStatus.isNotBlank()) Text(archiveStatus,color=pale,style=MaterialTheme.typography.labelMedium)
         if(keys.none { it.isGemini() }) TextButton({vm.navigateToSubScreen(com.example.ui.navigation.SubScreen.ApiManager)}) {Text("اتصال به Gemini • افزودن کلید")}
         Reactor(state.phase,busy) {start(if(simultaneous) WakeService.DUPLEX else WakeService.TALK)}
                 Text(notice.ifBlank {state.status},fontSize=20.sp,fontWeight=FontWeight.ExtraBold,color=colors.onSurface,textAlign=TextAlign.Center)

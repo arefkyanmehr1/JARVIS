@@ -84,7 +84,7 @@ class SmsImport(c:Context,p:WorkerParameters):CoroutineWorker(c,p) {
                 db.append(batch,labels)
             }
             if(partial) {Imports.queue(app,true);return@withContext ListenableWorker.Result.success()}
-            if(db.count()!=before || !prefs.getBoolean("ready",false) || prefs.getLong("last",0L)!=db.lastId() ||
+            if(db.pending() || db.count()!=before || !prefs.getBoolean("ready",false) || prefs.getLong("last",0L)!=db.lastId() ||
                 System.currentTimeMillis()-prefs.getLong("refresh",0L)>86400000L) {
                 Imports.progress.value="تفکیک مخاطب‌ها و تحلیل روزهای گفتگو…"
                 db.analyze(labels)

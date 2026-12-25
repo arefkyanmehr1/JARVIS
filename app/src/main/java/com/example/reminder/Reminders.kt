@@ -177,7 +177,12 @@ class ReminderSpeech:Service() {
     override fun onDestroy() {scope.cancel();engine?.stop();engine?.shutdown();super.onDestroy()}
 }
 internal fun parseReminder(text:String,base:Long):Long? {
-    val t=normalized(text).replace("پس فردا","پسفردا").replace(" "," ")
+    val numbers=listOf("صفر","یک","دو","سه","چهار","پنج","شش","هفت","هشت","نه","ده","یازده","دوازده")
+    val t=normalized(text).replace("پس فردا","پسفردا").replace(" و نیم",":30").replace(" و ربع",":15")
+        .replace(Regex("""ساعت\s+(\p{L}+)""")) { match ->
+            val n=numbers.indexOf(match.groupValues[1])
+            if(n<0) match.value else "ساعت $n"
+        }
     val c=Calendar.getInstance().apply {timeInMillis=base}
     val day=when {
         "پسفردا" in t -> 2
@@ -199,6 +204,7 @@ internal fun parseReminder(text:String,base:Long):Long? {
     var h=match?.let { it.groupValues[1].ifEmpty {it.groupValues[3]}.toInt() } ?: old.get(Calendar.HOUR_OF_DAY)
     val m=match?.let {it.groupValues[2].ifEmpty {it.groupValues[4]}.toIntOrNull() ?: 0} ?: old.get(Calendar.MINUTE)
     if(h>23 || m>59) return null
+    if(match!=null && h==12 && ("شب" in t || "بامداد" in t)) h=0
     if(match!=null && h in 1..11 && listOf("عصر","شب","بعدازظهر","بعد از ظهر").any {it in t}) h+=12
     c.set(Calendar.HOUR_OF_DAY,h);c.set(Calendar.MINUTE,m);c.set(Calendar.SECOND,0);c.set(Calendar.MILLISECOND,0)
     return c.timeInMillis

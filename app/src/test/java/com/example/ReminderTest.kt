@@ -16,6 +16,8 @@ class ReminderTest {
     @Test fun persianTimeAndYearWindow() {
         val expected=Calendar.getInstance().apply { timeInMillis=startDay(1);set(Calendar.HOUR_OF_DAY,17) }
         assertEquals(expected.timeInMillis,parseReminder("فردا ساعت ۵ عصر به علی زنگ بزن",startDay()))
+        expected.add(Calendar.MINUTE,30)
+        assertEquals(expected.timeInMillis,parseReminder("فردا ساعت پنج و نیم عصر",startDay()))
         assertNull(parseReminder("ساعت ۲۸:۷۳",startDay()))
         val window=yearWindow()
         assertTrue(window.second<startDay() && window.second>window.first)

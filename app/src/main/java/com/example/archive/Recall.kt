@@ -33,13 +33,16 @@ internal val blocked=Regex("رمز|تایید|تأیید|کد ورود|verificat
 internal fun excerpt(hits:List<Hit>)=hits.asReversed().joinToString("\n") { it.time+" "+it.who+" • "+it.body.take(600) }.takeLast(11000)
 internal fun JarvisApplication.lookup(filter:Filter):List<Hit> {
     require(filter.person.length>=2 || filter.word.length>=2)
-    return index.find(filter,60).filterNot { blocked.containsMatchIn(it.body) }.take(32)
+    val peers=index.matchingPeople(filter.person)
+    require(peers.size<2)
+    return index.find(filter.copy(person=peers.firstOrNull() ?: filter.person),60).filterNot { blocked.containsMatchIn(it.body) }.take(32)
 }
 internal suspend fun JarvisApplication.recall(text:String):String?=withContext(Dispatchers.IO) {
     val q=normalized(text)
-    if(!Regex("پیام|مکالمه|گفتگو|گفت و گو|صحبت کرد|حرف زد|چی گفت|چی نوشت|اس ام اس|چت|sms").containsMatchIn(q)) return@withContext null
+    if(!Regex("پیام|مکالمه|گفتگو|گفت و گو|صحبت کرد|حرف زد|چی گفت|چی نوشت|اس ام اس|چت|sms|چی برام فرستاد|چه حرفی|چه گفت|چی بهم گفت").containsMatchIn(q)) return@withContext null
     val access=VoiceSms(this@recall)
     if(!access.allowed() || !Imports.prefs(this@recall).getBoolean("ready",false)) return@withContext null
+    currentCoroutineContext().ensureActive()
     val person=index.resolve(q)
     val latest=q.contains("آخرین") || q.contains("اخرین") || q.contains("دفعه قبل")
     val range=when {
@@ -58,6 +61,7 @@ internal suspend fun JarvisApplication.recall(text:String):String?=withContext(D
         runCatching { readFilter(JSONObject(plan.text.substringAfter('{').substringBeforeLast('}').let { "{$it}" })) }.getOrNull()
     } ?: return@withContext null
     if(f.person.length<2 && f.word.length<2) return@withContext null
+    if(index.matchingPeople(f.person).size>1) return@withContext "چند مخاطب با این نام وجود دارد؛ برای تشخیص از کاربر نام کامل یا شماره بخواه."
     val rows=lookup(f)
     if(!access.allowed()) return@withContext null
     if(rows.isEmpty()) return@withContext "در آرشیو محلی نتیجه‌ای برای این جست‌وجو پیدا نشد. حدس نزن."
