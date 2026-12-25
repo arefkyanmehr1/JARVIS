@@ -83,5 +83,8 @@
         </service>
 
         <service android:name=".voice.WakeService" android:exported="false" android:foregroundServiceType="microphone" />
+        <receiver android:name=".service.CallEnded" android:exported="false">
+            <intent-filter><action android:name="android.intent.action.PHONE_STATE" /></intent-filter>
+        </receiver>
     </application>
 </manifest>

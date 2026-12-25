@@ -20,8 +20,8 @@ import kotlinx.coroutines.sync.withLock
 
 class JarvisBackgroundService : Service() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val processingMutex = Mutex()
-    private var wakeLock: PowerManager.WakeLock? = null
+
+
 
     companion object {
         private const val ACTION_START = "com.example.service.START_JARVIS"
@@ -113,16 +113,16 @@ class JarvisBackgroundService : Service() {
     private fun processSmsSafely(sender: String, body: String, subId: Int, slotIndex: Int) {
         val app = (applicationContext as? JarvisApplication) ?: JarvisApplication.instance
         serviceScope.launch {
-            processingMutex.withLock {
-                acquireProcessingWakeLock()
-                try {
-                    app.jarvisProcessor.processIncomingSms(sender, body, subId, slotIndex)
-                } catch (e: Exception) {
-                    app.logRepository.log("ERROR", "خطا در پردازش پس‌زمینه پیامک", e.localizedMessage ?: e.javaClass.simpleName, "FAILED", sender)
-                } finally {
-                    releaseProcessingWakeLock()
-                }
-            }
+            val lock=runCatching {
+                getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"Jarvis:reply")
+                    .apply { acquire(15*60*1000L) }
+            }.getOrNull()
+            try {
+                app.jarvisProcessor.processIncomingSms(sender,body,subId,slotIndex)
+            } catch (e:kotlinx.coroutines.CancellationException) { throw e }
+              catch (e:Exception) {
+                app.logRepository.log("ERROR","خطای پردازش پیامک",e.javaClass.simpleName,"FAILED",sender)
+            } finally { runCatching { if(lock?.isHeld==true) lock.release() } }
         }
     }
 
@@ -152,26 +152,11 @@ class JarvisBackgroundService : Service() {
         } catch (_: Exception) { }
     }
 
-    private fun acquireProcessingWakeLock() {
-        try {
-            val powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
-            if (wakeLock?.isHeld == true) return
-            wakeLock = powerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Jarvis:BackgroundProcessingWakeLock").apply {
-                setReferenceCounted(false)
-                acquire()
-            }
-        } catch (_: Exception) { }
-    }
-
-    private fun releaseProcessingWakeLock() {
-        try { if (wakeLock?.isHeld == true) wakeLock?.release() } catch (_: Exception) { }
-    }
-
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
         serviceScope.cancel()
-        releaseProcessingWakeLock()
+
         super.onDestroy()
     }
 }

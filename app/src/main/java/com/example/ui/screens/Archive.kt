@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import android.Manifest
+import com.example.service.CallArchive
 import android.content.Intent
 import android.media.MediaPlayer
 import android.provider.Telephony
@@ -24,8 +25,8 @@ import java.util.*
 internal fun normalized(s:String) = s.lowercase().replace('ي','ی').replace('ك','ک')
     .map { it.digitToIntOrNull()?.digitToChar() ?: it }.joinToString("").replace("‌"," ").trim()
 
-private data class Hit(val id:Long,val who:String,val time:String,val body:String)
-private suspend fun search(app:JarvisApplication, person:String, word:String, day:Long?, limit:Int) = withContext(Dispatchers.IO) {
+internal data class Hit(val id:Long,val who:String,val time:String,val body:String)
+internal suspend fun search(app:JarvisApplication, person:String, word:String, day:Long?, limit:Int) = withContext(Dispatchers.IO) {
     val hits = mutableListOf<Hit>()
     val names = mutableMapOf<String,String>()
     val next = Calendar.getInstance().apply { timeInMillis=day ?: 0; add(Calendar.DATE,1) }
@@ -149,6 +150,10 @@ fun ArchiveSearch(app:JarvisApplication) {
 
 @Composable
 fun Recordings(app:JarvisApplication) {
+    val prefs=remember { CallArchive.prefs(app) }
+    var linked by remember { mutableStateOf(prefs.contains("tree")) }
+    var remove by remember { mutableStateOf<File?>(null) }
+    val grant=rememberLauncherForActivityResult(RequestMultiplePermissions()) { }
     val dir=remember { File(app.noBackupFilesDir,"calls") }
     var label by remember { mutableStateOf("") }
     var notice by remember { mutableStateOf("") }
@@ -158,6 +163,21 @@ fun Recordings(app:JarvisApplication) {
     var playing by remember { mutableStateOf<File?>(null) }
     var export by remember { mutableStateOf<File?>(null) }
     val scope=rememberCoroutineScope()
+    val folder=rememberLauncherForActivityResult(OpenDocumentTree()) { uri ->
+        if(uri!=null) runCatching {
+            CallArchive.schedule(app,uri)
+            linked=true
+            notice="پوشه متصل شد"
+            grant.launch(arrayOf(Manifest.permission.READ_PHONE_STATE,Manifest.permission.READ_CONTACTS))
+        }.onFailure {notice="انتخاب این پوشه ممکن نیست"}
+    }
+    DisposableEffect(prefs) {
+        val listener=android.content.SharedPreferences.OnSharedPreferenceChangeListener { _,k ->
+            if(k=="updated") { refresh++;notice=prefs.getString("note","").orEmpty() }
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
     fun stop() { active?.release(); active=null; playing=null }
     DisposableEffect(Unit) { onDispose { stop() } }
     LaunchedEffect(refresh) {
@@ -188,18 +208,50 @@ fun Recordings(app:JarvisApplication) {
             notice="$count فایل وارد شد";refresh++
         }
     }
-    LazyColumn(verticalArrangement=Arrangement.spacedBy(10.dp)) {
+    remove?.let { file ->
+        AlertDialog(onDismissRequest={remove=null},title={Text("نسخهٔ محلی پاک شود؟")},
+            text={Text("فایل اصلی ضبط‌کنندهٔ گوشی باقی می‌ماند.")},
+            dismissButton={TextButton({remove=null}){Text("لغو")}},
+            confirmButton={TextButton({
+                if(playing==file) stop()
+                if(file.delete()) {
+                    prefs.edit().putBoolean("skip-"+file.name.substringAfter('_').substringBefore('_'),true).apply()
+                    refresh++
+                }
+                remove=null
+            }){Text("حذف")}})
+    }
+    val groups=remember(list) { list.groupBy { it.nameWithoutExtension.substringAfterLast('_') } }
+    LazyColumn(verticalArrangement=Arrangement.spacedBy(12.dp),contentPadding=PaddingValues(bottom=28.dp)) {
         item {
-            Text("فایل‌های ضبط‌شده با رضایت طرفین را از ضبط‌کنندهٔ گوشی وارد کن. نسخهٔ محلی با حذف برنامه پاک می‌شود.")
+            Card(colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surfaceVariant)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                    Text(if(linked) "ورود خودکار روشن است" else "اتصال ضبط‌کنندهٔ گوشی",style=MaterialTheme.typography.titleLarge)
+                    Text("با رضایت طرفین، ضبط را در شماره‌گیر فعال کن و فقط پوشهٔ فایل‌های تماس را انتخاب کن. جارویس فایل‌ها را بعد از تماس و دوره‌ای بررسی می‌کند. حذف برنامه آرشیو محلی را پاک می‌کند.",style=MaterialTheme.typography.bodySmall)
+                    Row {
+                        TextButton({folder.launch(null)}) { Text(if(linked)"تغییر پوشه" else "انتخاب پوشه") }
+                        if(linked) {
+                            TextButton({CallArchive.refresh(app); notice="در صف بررسی"}) {Text("بررسی")}
+                            TextButton({CallArchive.schedule(app,null);linked=false;notice=""}) { Text("قطع اتصال") }
+                        }
+                    }
+                    if(notice.isNotBlank()) Text(notice)
+                }
+            }
+            Text("${groups.size} مخاطب   /   ${list.size} فایل",Modifier.padding(vertical=12.dp),style=MaterialTheme.typography.titleMedium)
+            LazyRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                items(groups.keys.toList()) { name ->
+                    FilterChip(label==name,{label=if(label==name) "" else name},{Text("$name  ·  ${groups[name]?.size}")})
+                }
+            }
             OutlinedTextField(label,{label=it},Modifier.fillMaxWidth(),label={Text("نام یا شماره برای ثبت و جست‌وجو")},singleLine=true)
             Button({pick.launch(arrayOf("audio/*"))},enabled=label.isNotBlank()) {Text("ورود فایل برای این مخاطب")}
-            Text(notice)
         }
         items(list.filter { normalized(it.nameWithoutExtension.substringAfterLast('_')).contains(normalized(label)) },key={it.name}) { f ->
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp)) {
                     Text(f.nameWithoutExtension.substringAfterLast('_'))
-                    Text("ورود • "+java.text.DateFormat.getDateTimeInstance().format(Date(f.lastModified())))
+                    Text("تاریخ فایل • "+java.text.DateFormat.getDateTimeInstance().format(Date(f.lastModified())))
                     Row {
                         TextButton({
                             val same=playing==f
@@ -214,6 +266,7 @@ fun Recordings(app:JarvisApplication) {
                             }.onFailure { stop();notice="پخش نشد" }
                         }) {Text(if(playing==f)"توقف" else "پخش")}
                         TextButton({export=f;save.launch(f.name)}) {Text("ذخیره در گوشی")}
+                        TextButton({remove=f}) {Text("حذف")}
                     }
                 }
             }

@@ -32,6 +32,7 @@ class JarvisProcessor(
     private val notificationHelper: NotificationHelper
 ) {
 
+    private val incomingLock=kotlinx.coroutines.sync.Mutex()
     private val smsHistorySync = SmsHistorySync(context, smsRepo)
 
     companion object {
@@ -85,6 +86,10 @@ class JarvisProcessor(
 
         val hash = SmsRepository.computeMessageHash(sender, messageBody)
 
+        val receivedAt=System.currentTimeMillis()
+        val incomingId: Long
+        incomingLock.lock()
+        try {
         // 1. Duplicate Protection Check
         val dupMinutes = settingsRepo.getDuplicateProtectionMinutes()
         if (smsRepo.isDuplicate(hash, dupMinutes)) {
@@ -99,8 +104,7 @@ class JarvisProcessor(
         }
 
         // 2. Record Incoming Message
-        val receivedAt = System.currentTimeMillis()
-        val incomingId = smsRepo.insertMessage(
+        incomingId = smsRepo.insertMessage(
             SmsMessageEntity(
                 address = sender,
                 body = messageBody,
@@ -111,6 +115,7 @@ class JarvisProcessor(
             )
         )
 
+        } finally { incomingLock.unlock() }
         logRepo.log(
             type = "SMS",
             title = "پیامک دریافت شد",

@@ -21,6 +21,7 @@ class SmsRepository(private val smsDao: SmsDao) {
         val id = smsDao.insertMessage(message)
         // Also update conversation summary
         val existingConv = smsDao.getConversation(message.address)
+        if (existingConv!=null && existingConv.lastTimestamp>message.timestamp) return id
         val updatedConv = existingConv?.copy(
             lastMessage = message.body,
             lastTimestamp = message.timestamp,

@@ -17,8 +17,8 @@ android {
     applicationId = "com.aistudio.jarvis.smsai"
     minSdk = 24
     targetSdk = 36
-    versionCode = 8
-    versionName = "1.6.0"
+    versionCode = 9
+    versionName = "2.0.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -81,6 +81,7 @@ googleServices { missingGoogleServicesStrategy = MissingGoogleServicesStrategy.W
 // Some unused dependencies are commented out below instead of being removed.
 // This makes it easy to add them back in the future if needed.
 dependencies {
+  implementation("androidx.work:work-runtime-ktx:2.10.1")
   implementation(platform(libs.androidx.compose.bom))
   implementation(platform(libs.firebase.bom))
   // implementation(libs.accompanist.permissions)

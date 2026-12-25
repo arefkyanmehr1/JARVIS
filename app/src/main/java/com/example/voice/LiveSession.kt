@@ -12,7 +12,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.TimeUnit
 
-internal class LiveSession(key:String, model:String, instruction:String): AutoCloseable {
+internal class LiveSession(key:String, model:String, instruction:String, private val sms:VoiceSms?): AutoCloseable {
     companion object {
         private val client=OkHttpClient.Builder().connectTimeout(6,TimeUnit.SECONDS)
             .readTimeout(0,TimeUnit.SECONDS).pingInterval(15,TimeUnit.SECONDS).build()
@@ -28,6 +28,7 @@ internal class LiveSession(key:String, model:String, instruction:String): AutoCl
             "realtimeInputConfig":{"automaticActivityDetection":{"disabled":true}}
         }
     }""").apply {
+        if(sms!=null) getJSONObject("setup").put("tools",VoiceSms.definition)
         getJSONObject("setup").getJSONObject("systemInstruction").getJSONArray("parts")
             .getJSONObject(0).put("text",instruction)
     }
@@ -86,6 +87,12 @@ internal class LiveSession(key:String, model:String, instruction:String): AutoCl
                         ?: throw VoiceFault("پاسخ صوتی به‌موقع نرسید")
                     val packet=JSONObject(event)
                     if(packet.has("error") || packet.has("goAway")) throw VoiceFault("جلسهٔ Gemini Live پایان یافت")
+                    val calls=packet.optJSONObject("toolCall")?.optJSONArray("functionCalls")
+                    if(calls!=null && sms!=null) {
+                        val reply=sms.answer(calls)
+                        if(!sms.allowed()) throw VoiceFault("برای پیامک قفل گوشی را باز کن")
+                        socket.send(reply)
+                    }
                     val content=packet.optJSONObject("serverContent") ?: continue
                     content.optJSONObject("inputTranscription")?.let { user.append(it.optString("text")) }
                     content.optJSONObject("outputTranscription")?.let { answer.append(it.optString("text")) }

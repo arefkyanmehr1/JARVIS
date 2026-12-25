@@ -59,9 +59,9 @@ private val JarvisLightColorScheme = lightColorScheme(
 )
 
 private val JarvisShapes = Shapes(
-    small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(22.dp)
+    small = RoundedCornerShape(14.dp),
+    medium = RoundedCornerShape(20.dp),
+    large = RoundedCornerShape(26.dp)
 )
 
 @Composable
@@ -71,7 +71,7 @@ fun JarvisTheme(
     content: @Composable () -> Unit
 ) {
     val colorScheme = when {
-        iron -> JarvisDarkColorScheme.copy(primary = Color(0xFFFF7866), onPrimary = Color(0xFF300600), secondary = Color(0xFFFFCF70), tertiary = Color(0xFF64E9FF))
+        iron -> JarvisDarkColorScheme.copy(primary = Color(0xFFFF7F6F), onPrimary = Color(0xFF300600), secondary = Color(0xFFFFCF70), tertiary = Color(0xFF64E9FF), background=Color(0xFF100D11), surface=Color(0xFF211A20), surfaceVariant=Color(0xFF33262A), onSurfaceVariant=Color(0xFFD5C1BB))
         darkTheme -> JarvisDarkColorScheme.copy(primary = Color(0xFF93C5FD), onPrimary = Color(0xFF092343), background = Color(0xFF0C1119), surface = Color(0xFF151E2A), surfaceVariant = Color(0xFF233042), onSurface = Color(0xFFE9EFF8), onSurfaceVariant = Color(0xFFB9C9DE))
         else -> JarvisLightColorScheme
     }

@@ -68,6 +68,11 @@ class MainActivity : ComponentActivity() {
 
     private val viewModel: JarvisViewModel by viewModels()
 
+    override fun onStop() {
+        if(com.example.voice.WakeService.state.value.mode==com.example.voice.WakeService.DUPLEX)
+            stopService(android.content.Intent(this,com.example.voice.WakeService::class.java))
+        super.onStop()
+    }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -89,11 +94,6 @@ class MainActivity : ComponentActivity() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun JarvisMainApp(viewModel: JarvisViewModel, openVoice:Boolean = false) {
-    val currentTab by viewModel.currentTab.collectAsState()
-    val activeSubScreen by viewModel.activeSubScreen.collectAsState()
-    val isAutoReplyOn by viewModel.isAutoReplyEnabled.collectAsState()
-    val isOnline = viewModel.isNetworkAvailable()
-    var showVoiceAssistant by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(openVoice) }
 
     // Runtime permissions launcher (SMS, Phone State, Contacts & Notifications)
     val permissionsToRequest = mutableListOf(
@@ -126,175 +126,5 @@ fun JarvisMainApp(viewModel: JarvisViewModel, openVoice:Boolean = false) {
 
     }
 
-    Scaffold(
-        modifier = Modifier.fillMaxSize(),
-        topBar = {
-            if (activeSubScreen == null && !showVoiceAssistant) {
-                JarvisMainTopBar(
-                    isOnline = isOnline,
-                    isAutoReplyOn = isAutoReplyOn,
-                    onHelpClick = { viewModel.navigateToSubScreen(SubScreen.SetupWizard) },
-                    onVoiceClick = { showVoiceAssistant = true }
-                )
-            }
-        },
-        bottomBar = {
-            if (activeSubScreen == null && !showVoiceAssistant) {
-                JarvisBottomNavigation(
-                    currentTab = currentTab,
-                    onTabSelected = { viewModel.navigateToTab(it) }
-                )
-            }
-        },
-        containerColor = MaterialTheme.colorScheme.background
-    ) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-        ) {
-            // Routing
-            if (showVoiceAssistant) {
-                VoiceAssistantScreen(onClose = { showVoiceAssistant = false })
-            } else when (val sub = activeSubScreen) {
-                is SubScreen.ApiManager -> ApiManagerScreen(viewModel = viewModel)
-                is SubScreen.MemoryManager -> MemoryManagerScreen(viewModel = viewModel)
-                is SubScreen.ActivityLogs -> ActivityLogsScreen(viewModel = viewModel)
-                is SubScreen.SetupWizard -> SetupWizardScreen(
-                    viewModel = viewModel,
-                    onRequestPermissions = requestAllPermissions
-                )
-                null -> {
-                    when (currentTab) {
-                        MainTab.DASHBOARD -> DashboardScreen(
-                            onOpenVoice = { showVoiceAssistant = true },
-                            viewModel = viewModel,
-                            onRequestPermissions = requestAllPermissions
-                        )
-                        MainTab.CHATS -> ChatScreen(viewModel = viewModel)
-                        MainTab.SMS -> SmsScreen(viewModel = viewModel)
-                        MainTab.RULES -> RulesScreen(viewModel = viewModel)
-                        MainTab.SETTINGS -> SettingsScreen(viewModel = viewModel)
-                    }
-                }
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun JarvisMainTopBar(
-    isOnline: Boolean,
-    isAutoReplyOn: Boolean,
-    onHelpClick: () -> Unit,
-    onVoiceClick: () -> Unit
-) {
-    Surface(
-        color = MaterialTheme.colorScheme.background,
-        shadowElevation = 0.dp
-    ) {
-        TopAppBar(
-            title = {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    JarvisLogoMark(
-                        modifier = Modifier.size(38.dp),
-                        size = 38.dp,
-                        
-                        showBackdrop = true
-                    )
-
-                    Spacer(modifier = Modifier.width(10.dp))
-
-                    Column {
-                        Text(
-                            text = "JARVIS",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Black,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            PulsingStatusDot(isOnline = isOnline && isAutoReplyOn)
-                            Spacer(modifier = Modifier.width(5.dp))
-                            Text(
-                                text = if (isAutoReplyOn) "دستیار پیامک فعال است" else "پاسخ خودکار غیرفعال",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
-            },
-            actions = {
-                IconButton(onClick = onVoiceClick) {
-                    Icon(
-                        Icons.Filled.Psychology,
-                        contentDescription = "دستیار صوتی JARVIS",
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                }
-                IconButton(onClick = onHelpClick, modifier = Modifier.testTag("top_bar_help_btn")) {
-                    Icon(
-                        imageVector = Icons.Filled.HelpOutline,
-                        contentDescription = "راهنمای راهاندازی",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            },
-            colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = Color.Transparent
-            )
-        )
-    }
-}
-
-@Composable
-fun JarvisBottomNavigation(
-    currentTab: MainTab,
-    onTabSelected: (MainTab) -> Unit
-) {
-    Surface(
-        color = MaterialTheme.colorScheme.surface,
-        shadowElevation = 0.dp
-    ) {
-        NavigationBar(
-            containerColor = MaterialTheme.colorScheme.surface,
-            tonalElevation = 0.dp
-        ) {
-            MainTab.entries.forEach { tab ->
-                val selected = currentTab == tab
-                NavigationBarItem(
-                    selected = selected,
-                    onClick = { onTabSelected(tab) },
-                    icon = {
-                        Icon(
-                            imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                            contentDescription = tab.title,
-                            tint = if (selected) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            }
-                        )
-                    },
-                    label = {
-                        Text(
-                            text = tab.title,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                            color = if (selected) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            }
-                        )
-                    },
-                    colors = NavigationBarItemDefaults.colors(
-                        indicatorColor = MaterialTheme.colorScheme.primaryContainer
-                    ),
-                    modifier = Modifier.testTag("nav_tab_${tab.route}")
-                )
-            }
-        }
-    }
+    com.example.ui.screens.Shell(viewModel,requestAllPermissions)
 }
