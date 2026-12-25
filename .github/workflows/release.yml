@@ -33,12 +33,15 @@ jobs:
           gradle-version: '9.3.1'
 
       - name: Build APK
-        run: gradle assembleDebug --no-daemon
+        env:
+          JARVIS_USE_EXISTING_CERT: 'true'
+        run: gradle assembleRelease --no-daemon
 
       - name: Publish release
         run: |
-          ASSET="JARVIS-${GITHUB_REF_NAME}-debug.apk"
-          cp app/build/outputs/apk/debug/app-debug.apk "$ASSET"
+          bash .github/check-release.sh "$GITHUB_REF_NAME" app/build/outputs/apk/release/app-release.apk
+          ASSET="JARVIS-${GITHUB_REF_NAME}.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$ASSET"
           gh release create "$GITHUB_REF_NAME" "$ASSET" \
             -R "${{ github.repository }}" \
             --title "JARVIS $GITHUB_REF_NAME" \
