@@ -131,7 +131,7 @@ fun ChatScreen(viewModel: JarvisViewModel) {
                         maxLines = 1
                     )
                     Text(
-                        text = "هوش مصنوعی از مکالمات شما یاد می‌گیرد",
+                        text = "برای ثبت دائمی، از گزینهٔ آموزش استفاده کن",
                         fontSize = 10.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1

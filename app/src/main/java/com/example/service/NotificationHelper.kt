@@ -106,10 +106,11 @@ class NotificationHelper(private val context: Context) {
                 .setStyle(NotificationCompat.BigTextStyle().bigText(message))
                 .setPriority(NotificationCompat.PRIORITY_DEFAULT)
                 .setContentIntent(pendingIntent)
+                .setVisibility(NotificationCompat.VISIBILITY_SECRET)
                 .setAutoCancel(true)
                 .build()
 
-            NotificationManagerCompat.from(context).notify(NOTIF_ID_SMS, notification)
+            NotificationManagerCompat.from(context).notify(sender, NOTIF_ID_SMS, notification)
         } catch (e: SecurityException) {
             // Permission not granted on Android 13+
         }
@@ -130,10 +131,11 @@ class NotificationHelper(private val context: Context) {
                 .setStyle(NotificationCompat.BigTextStyle().bigText("به $recipient:\n$replyText"))
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setContentIntent(pendingIntent)
+                .setVisibility(NotificationCompat.VISIBILITY_SECRET)
                 .setAutoCancel(true)
                 .build()
 
-            NotificationManagerCompat.from(context).notify(NOTIF_ID_AI, notification)
+            NotificationManagerCompat.from(context).notify(recipient, NOTIF_ID_AI, notification)
         } catch (e: SecurityException) {
             // Android 13+ permission check
         }
@@ -154,6 +156,7 @@ class NotificationHelper(private val context: Context) {
                 .setStyle(NotificationCompat.BigTextStyle().bigText(message))
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setContentIntent(pendingIntent)
+                .setVisibility(NotificationCompat.VISIBILITY_SECRET)
                 .setAutoCancel(true)
                 .build()
 

@@ -9,6 +9,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.JarvisApplication
+import com.example.converse
 import com.example.data.local.entity.ActivityLogEntity
 import com.example.data.local.entity.ApiKeyEntity
 import com.example.data.local.entity.ChatMessageEntity
@@ -204,65 +205,10 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
 
         viewModelScope.launch {
             _isChatGenerating.value = true
-            val cleanPrompt = prompt.trim()
-            chatRepo.insertUserMessage(cleanPrompt)
-
-            // Detect if the user is providing training instructions or personality rules
-            val isTrainingInstruction = cleanPrompt.contains("یادت باشه") ||
-                    cleanPrompt.contains("از این به بعد") ||
-                    cleanPrompt.contains("من هستم") ||
-                    cleanPrompt.contains("اسمم") ||
-                    cleanPrompt.contains("شغلم") ||
-                    cleanPrompt.contains("همیشه بگو") ||
-                    cleanPrompt.contains("هرگز نگو") ||
-                    cleanPrompt.contains("اینطوری جواب بده") ||
-                    cleanPrompt.contains("قانون:") ||
-                    cleanPrompt.contains("یاد بگیر")
-
-            if (isTrainingInstruction) {
-                // Automatically register into persistent Long-Term Memory
-                memoryRepo.insertMemory(
-                    MemoryEntity(
-                        title = "آموزش رفتاری مستقیم از چت",
-                        content = cleanPrompt,
-                        type = "LONG_TERM",
-                        source = "CHAT_TRAINING"
-                    )
-                )
-                _trainingFeedback.value = "این نکته در حافظه هوش مصنوعی ثبت شد و در تمام پیامک‌ها رعایت خواهد شد."
-                logRepo.log("AI", "تربیت هوش مصنوعی در چت", "نکته رفتاری جدید در حافظه دائم ذخیره شد: $cleanPrompt", "INFO")
-            }
-
-            // Context from recent messages
-            val recent = chatRepo.getRecentMessages(limit = 10)
-            val history = recent.reversed().map {
-                Pair(if (it.sender == "USER") "user" else "model", it.content)
-            }
-
-            val memoryContext = memoryRepo.getMemoryContextString()
-            val basePrompt = settingsRepo.getSystemPrompt()
-            val fullInstruction = buildString {
-                append("دستورالعمل هویت و تربیت:\n")
-                append(basePrompt)
-                append("\nشما مخاطب را با هویت خود کاربر می‌شناسید. اگر کاربر به شما دستوری برای یادگیری، رفتار، نحوه حرف زدن یا اطلاعاتی درباره خودش داد، آن را به عنوان یک اصل قطعی یاد بگیر و تایید کن که در پیامک‌ها طبق همین تربیت عمل خواهی کرد.")
-                if (memoryContext.isNotBlank()) {
-                    append("\n\nحافظه و آموزش‌های تاکنون:\n").append(memoryContext)
-                }
-            }
-
-            val result = aiRepo.generateResponse(
-                prompt = cleanPrompt,
-                conversationContext = history,
-                customSystemInstruction = fullInstruction
-            )
-
-            when (result) {
-                is AiResult.Success -> {
-                    chatRepo.insertJarvisMessage(result.text, isError = false)
-                }
-                is AiResult.Error -> {
-                    chatRepo.insertJarvisMessage(result.message, isError = true)
-                }
+            try {
+                app.converse(prompt.trim())
+            } finally {
+                _isChatGenerating.value = false
             }
             _isChatGenerating.value = false
         }
@@ -282,7 +228,7 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
                     source = "USER"
                 )
             )
-            chatRepo.insertJarvisMessage("آموزش جدید دریافت و در مغز هوش مصنوعی تثبیت شد: «${ruleOrFact.trim()}»", isError = false)
+            chatRepo.insertJarvisMessage("ترجیح جدید در حافظه ذخیره شد.", isError = false)
             _trainingFeedback.value = "آموزش با موفقیت ذخیره گردید."
         }
     }
@@ -704,7 +650,7 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
 
     // Theme Mode
     val themeMode: StateFlow<String> = settingsRepo.observeThemeMode()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "DARK")
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "IRON")
 
     fun setThemeMode(mode: String) {
         viewModelScope.launch {

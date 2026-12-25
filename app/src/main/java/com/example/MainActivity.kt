@@ -76,10 +76,10 @@ class MainActivity : ComponentActivity() {
             val themeMode by viewModel.themeMode.collectAsState()
             val isDark = when (themeMode) {
                 "LIGHT" -> false
-                "DARK" -> true
+                "DARK", "IRON" -> true
                 else -> false
             }
-            JarvisTheme(darkTheme = isDark) {
+            JarvisTheme(darkTheme = isDark, iron = themeMode == "IRON") {
                 JarvisMainApp(viewModel = viewModel)
             }
         }
@@ -136,7 +136,7 @@ fun JarvisMainApp(viewModel: JarvisViewModel) {
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
-            if (activeSubScreen == null) {
+            if (activeSubScreen == null && !showVoiceAssistant) {
                 JarvisMainTopBar(
                     isOnline = isOnline,
                     isAutoReplyOn = isAutoReplyOn,
@@ -146,7 +146,7 @@ fun JarvisMainApp(viewModel: JarvisViewModel) {
             }
         },
         bottomBar = {
-            if (activeSubScreen == null) {
+            if (activeSubScreen == null && !showVoiceAssistant) {
                 JarvisBottomNavigation(
                     currentTab = currentTab,
                     onTabSelected = { viewModel.navigateToTab(it) }

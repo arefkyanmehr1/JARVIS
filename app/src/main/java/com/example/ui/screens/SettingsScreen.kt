@@ -534,8 +534,9 @@ fun SettingsScreen(viewModel: JarvisViewModel) {
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 val themeOptions = listOf(
-                    Triple("DARK", "تم تاریک HUD", Icons.Filled.DarkMode),
-                    Triple("LIGHT", "تم روشن (Light)", Icons.Filled.LightMode)
+                    Triple("IRON", "آیرون‌من", Icons.Filled.DarkMode),
+                    Triple("DARK", "تاریک", Icons.Filled.DarkMode),
+                    Triple("LIGHT", "روشن", Icons.Filled.LightMode)
                 )
                 themeOptions.forEach { (modeKey, modeTitle, modeIcon) ->
                     val isSelected = themeMode == modeKey
@@ -796,9 +797,9 @@ fun SettingsScreen(viewModel: JarvisViewModel) {
                 Spacer(modifier = Modifier.height(6.dp))
 
                 val availableModels = listOf(
-                    "gemini-flash-lite-latest" to "Google Gemini Flash-Lite (کم‌مصرف‌ترین و فوق‌سریع - پایدار)",
-                    "gemini-flash-latest" to "Google Gemini Flash (پایدارترین و رسمی‌ترین مدل گوگل)",
-                    "gemini-3.5-flash-lite" to "Google Gemini 3.5 Flash-Lite (نسخه اختصاصی ۳.۵)",
+                    "gemini-3.5-flash-lite" to "Gemini 3.5 Flash-Lite · روزمره و اقتصادی",
+                    "gemini-4-hydrogen" to "Gemini Hydrogen · تحلیل و گفتگو",
+                    "gemini-3.1-flash-lite" to "Gemini 3.1 Flash-Lite",
                     "gpt-4o-mini" to "ChatGPT: GPT-4o-Mini (بسیار سریع و اقتصادی)",
                     "gpt-5.6-luna" to "ChatGPT: GPT-5.6 Luna (بهینه برای حجم بالا)",
                     "openai/gpt-5-5" to "AIML API: OpenAI GPT-5-5 (پروکسی)",

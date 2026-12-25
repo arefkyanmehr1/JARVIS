@@ -67,9 +67,14 @@ private val JarvisShapes = Shapes(
 @Composable
 fun JarvisTheme(
     darkTheme: Boolean = false,
+    iron: Boolean = false,
     content: @Composable () -> Unit
 ) {
-    val colorScheme = if (darkTheme) JarvisDarkColorScheme else JarvisLightColorScheme
+    val colorScheme = when {
+        iron -> JarvisDarkColorScheme.copy(primary = Color(0xFFFF7866), onPrimary = Color(0xFF300600), secondary = Color(0xFFFFCF70), tertiary = Color(0xFF64E9FF))
+        darkTheme -> JarvisDarkColorScheme.copy(primary = Color(0xFF93C5FD), onPrimary = Color(0xFF092343), background = Color(0xFF0C1119), surface = Color(0xFF151E2A), surfaceVariant = Color(0xFF233042), onSurface = Color(0xFFE9EFF8), onSurfaceVariant = Color(0xFFB9C9DE))
+        else -> JarvisLightColorScheme
+    }
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         MaterialTheme(

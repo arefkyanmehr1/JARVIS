@@ -41,17 +41,6 @@ class AiRepository(
     private val settingsRepo: SettingsRepository
 ) {
 
-    // Default pre-configured keys for out-of-the-box reliability
-    private val defaultOpenAiKey = ""
-    private val defaultAimlKey = ""
-
-    private val fallbackDeepSeekKeys = emptyList<String>()
-
-    /**
-     * Executes generation with automatic API key rotation & failover.
-     * Supports OpenAI/ChatGPT (gpt-4o-mini, gpt-5.6-luna), AIMLAPI (openai/gpt-5-5),
-     * Gemini (gemini-3.8-flash, gemini-3.5-flash-lite, gemini-2.5-flash-lite) and DeepSeek (deepseek-chat).
-     */
     suspend fun generateResponse(
         prompt: String,
         conversationContext: List<Pair<String, String>> = emptyList(),
@@ -59,70 +48,22 @@ class AiRepository(
     ): AiResult = withContext(Dispatchers.IO) {
         val activeKeys = apiKeyDao.getActiveKeys().toMutableList()
 
-        // Fallback to preconfigured keys if database has no active keys
-        if (activeKeys.isEmpty()) {
-            activeKeys.add(
-                ApiKeyEntity(
-                    id = -1,
-                    name = "ع©ظ„غŒط¯ ط§طµظ„غŒ ChatGPT (OpenAI)",
-                    apiKey = defaultOpenAiKey,
-                    maskedKey = maskKey(defaultOpenAiKey),
-                    provider = "OPENAI",
-                    isEnabled = true,
-                    priority = 10
-                )
-            )
-            activeKeys.add(
-                ApiKeyEntity(
-                    id = -2,
-                    name = "ع©ظ„غŒط¯ AIML API (ط³ط±ظˆغŒط³ ظ¾ط±ظˆع©ط³غŒ ع†ظ†ط¯ظ…ط¯ظ„غŒ)",
-                    apiKey = defaultAimlKey,
-                    maskedKey = maskKey(defaultAimlKey),
-                    provider = "AIML",
-                    isEnabled = true,
-                    priority = 9
-                )
-            )
-            fallbackDeepSeekKeys.forEachIndexed { index, key ->
-                activeKeys.add(
-                    ApiKeyEntity(
-                        id = -(index + 10).toLong(),
-                        name = "ع©ظ„غŒط¯ DeepSeek ${index + 1}",
-                        apiKey = key,
-                        maskedKey = maskKey(key),
-                        provider = "DEEPSEEK",
-                        isEnabled = true,
-                        priority = 5 - index
-                    )
-                )
-            }
-
-            val buildConfigKey = BuildConfig.GEMINI_API_KEY
-            if (buildConfigKey.isNotBlank() && buildConfigKey != "MY_GEMINI_API_KEY") {
-                activeKeys.add(
-                    ApiKeyEntity(
-                        id = -99,
-                        name = "ع©ظ„غŒط¯ Gemini ط³غŒط³طھظ… (BuildConfig)",
-                        apiKey = buildConfigKey,
-                        maskedKey = maskKey(buildConfigKey),
-                        provider = "GEMINI",
-                        isEnabled = true,
-                        priority = 4
-                    )
-                )
-            }
-        }
-
-        if (activeKeys.isEmpty()) {
-            return@withContext AiResult.Error(
-                message = "ظ‡غŒع† ع©ظ„غŒط¯ API ظپط¹ط§ظ„غŒ ط¯ط± ط³غŒط³طھظ… طھط¹ط±غŒظپ ظ†ط´ط¯ظ‡ ط§ط³طھ.",
-                rawError = "No API keys configured"
-            )
-        }
-
         val configuredModel = settingsRepo.getAiModel()
+        if (configuredModel.startsWith("gemini")) {
+            activeKeys.removeAll { !it.isGemini() }
+        } else {
+            activeKeys.sortByDescending { key ->
+                when {
+                    configuredModel.startsWith("gpt") -> key.isOpenAi()
+                    configuredModel.startsWith("openai/") -> key.isAiml()
+                    else -> key.isDeepSeek()
+                }
+            }
+        }
+        if (activeKeys.isEmpty()) return@withContext AiResult.Error(
+            "کلید فعال برای مدل انتخابی پیدا نشد. مدیریت کلیدها را بررسی کن.", "No active key")
         val systemInstruction = customSystemInstruction ?: settingsRepo.getSystemPrompt()
-        val maxTokens = settingsRepo.getMaxSmsLength() + 100
+        val maxTokens = 2048
 
         var lastErrorMessage = "ط®ط·ط§غŒ ظ†ط§ط´ظ†ط§ط®طھظ‡"
         var lastErrorCode: Int? = null
@@ -316,13 +257,7 @@ class AiRepository(
                         configuredModel.startsWith("gemini", ignoreCase = true) -> configuredModel.removePrefix("models/").trim()
                         else -> "gemini-flash-lite-latest"
                     }
-                    val candidateModels = linkedSetOf(
-                        preferredModel,
-                        "gemini-flash-lite-latest",
-                        "gemini-flash-latest",
-                        "gemini-3.5-flash-lite",
-                        "gemini-3.1-flash-lite-preview"
-                    ).toList()
+                    val candidateModels = listOf(preferredModel)
 
                     val contentList = mutableListOf<GeminiContent>()
                     for ((role, text) in conversationContext) {
@@ -585,13 +520,7 @@ class AiRepository(
                 } else {
                     "gemini-flash-lite-latest"
                 }
-                val candidateModels = linkedSetOf(
-                    preferredModel,
-                    "gemini-flash-lite-latest",
-                    "gemini-flash-latest",
-                    "gemini-3.5-flash-lite",
-                    "gemini-3.1-flash-lite-preview"
-                ).toList()
+                val candidateModels = listOf(preferredModel)
 
                 val request = GeminiRequest(
                     contents = listOf(GeminiContent(role = "user", parts = listOf(GeminiPart(text = "ظ¾ط§ط³ط® ع©ظˆطھط§ظ‡ طھع©â€Œع©ظ„ظ…ظ‡â€Œط§غŒ ط¨ط¯ظ‡: ط¢ظ†ظ„ط§غŒظ†")))),

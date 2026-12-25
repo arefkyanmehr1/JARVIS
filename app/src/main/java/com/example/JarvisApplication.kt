@@ -51,62 +51,6 @@ class JarvisApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         instance = this
-        initializeDefaultData()
-    }
-
-    private fun initializeDefaultData() {
-        applicationScope.launch {
-            val initialMemories = database.memoryDao().getRecentMemories(1)
-            if (initialMemories.isEmpty()) {
-                database.memoryDao().insertMemory(
-                    MemoryEntity(
-                        title = "قالب پاسخگویی",
-                        content = "پاسخ‌ها را همیشه به زبان فارسی روان، خلاصه، متین و مناسب پیامک ارائه کن.",
-                        type = "LONG_TERM",
-                        source = "USER"
-                    )
-                )
-            }
-
-            // Provider API keys are intentionally not hardcoded in the APK/source.
-            // They are configured by the user through the API Manager.
-
-            val rules = database.ruleDao().getActiveRules()
-            if (rules.isEmpty()) {
-                database.ruleDao().insertRule(
-                    RuleEntity(
-                        name = "پاسخ خودکار به احوالپرسی",
-                        isEnabled = true,
-                        priority = 80,
-                        senderPattern = "",
-                        keywordPatterns = "سلام, درود, وقت بخیر, سلام علیکم",
-                        isRegex = false,
-                        actionType = "AUTO_REPLY",
-                        customAiPrompt = "با احترام و متانت به سلام و احوالپرسی پاسخ بده و اعلام کن در صورت داشتن کار فوری تماس بگیرند."
-                    )
-                )
-                database.ruleDao().insertRule(
-                    RuleEntity(
-                        name = "نادیده گرفتن تبلیغات",
-                        isEnabled = true,
-                        priority = 90,
-                        senderPattern = "",
-                        keywordPatterns = "کد تخفیف, لغو11, ارسال 1, قرعه کشی, برنده شدید",
-                        isRegex = false,
-                        actionType = "IGNORE"
-                    )
-                )
-            }
-
-            database.activityLogDao().insertLog(
-                ActivityLogEntity(
-                    type = "SYSTEM",
-                    title = "هسته JARVIS راه‌اندازی شد",
-                    description = "سامانه هوشمند پایش و پاسخ پیامک با موفقیت بارگذاری گردید.",
-                    status = "SUCCESS"
-                )
-            )
-        }
     }
 
     companion object {

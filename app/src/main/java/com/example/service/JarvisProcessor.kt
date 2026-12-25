@@ -104,6 +104,7 @@ class JarvisProcessor(
         }
 
         // 2. Record Incoming Message
+        val receivedAt = System.currentTimeMillis()
         val incomingId = smsRepo.insertMessage(
             SmsMessageEntity(
                 address = sender,
@@ -203,7 +204,7 @@ class JarvisProcessor(
 
         // Keep the full conversation locally, but send a bounded recent window to
         // the model so a very long SMS thread cannot overflow the AI context.
-        val recentHistory = smsRepo.getRecentMessages(sender, limit = 100)
+        val recentHistory = smsRepo.getRecentMessages(sender, limit = 24)
         // Order chronologically: oldest first, latest last
         // Exclude the very last incoming message if it's already in recentHistory to avoid duplicate prompt
         val historyPairs = recentHistory.reversed()
@@ -248,7 +249,7 @@ class JarvisProcessor(
                 sender = sender,
                 contactName = contactName,
                 incomingMessage = messageBody,
-                analysisStep = "گام ۱: خواندن سوابق ۱۰۰ پیام اخیر و تحلیل زمینه گفتگو",
+                analysisStep = "گام ۱: خواندن سوابق پیام‌های اخیر و تحلیل زمینه گفتگو",
                 historySummary = "در حال بازخوانی تاریخچه پیام‌ها، گویش، کلمات پرتکرار و لحن مخاطب...",
                 personaInsight = "بررسی اطلاعات بیوگرافی و وضعیت زمانی «$userName»...",
                 scheduledSendTimeStr = scheduledSendTimeStr,
@@ -257,45 +258,9 @@ class JarvisProcessor(
             )
         )
 
-        // Stage 1: Generate Deep Cognitive Analysis of Contact & Context
-        val analysisPrompt = buildString {
-            append("وظیفه شما تحلیل روان‌شناختی، سوابق و لحن گفتگو برای پاسخ‌دهی در نقش «").append(userName).append("» است.\n")
-            append("مخاطب پیامک: ").append(displayName).append("\n")
-            append("اطلاعات صاحب خط:\n- نام: ").append(userName)
-            if (userBio.isNotBlank()) append("\n- بیوگرافی/مشخصات: ").append(userBio)
-            if (currentStatus.isNotBlank()) {
-                append("\n- وضعیت فعلی: «").append(currentStatus).append("» (ثبت در ").append(recordedTimeStr).append(" - ").append(diffMinutes).append(" دقیقه قبل)")
-            }
-            append("\n\nپیام جدید دریافتی از مخاطب: «").append(messageBody).append("»\n")
-            append("سوابق ۱۰۰ پیام اخیر این گفتگو پیوست شده‌اند.\n")
-            append("لطفاً با دقت و به زبان فارسی در قالب ۳ بخش کوتاه تفکیک کن:\n")
-            append("تاریخچه و لحن: (تحلیل کوتاه از لحن مخاطب؛ عامیانه، محلی/لری، رسمی، شوخ یا جدی)\n")
-            append("ارتباط با بیو/وضعیت: (آیا نیاز به اشاره به وضعیت یا بیو هست یا اصلاً ربطی ندارد و نباید گفته شود؟)\n")
-            append("تصمیم نهایی: (استراتژی پاسخ؛ متین، طبیعی، کوتاه و متناسب با همان گفت‌وگو؛ بدون کنایه، تحقیر، حاضر‌جوابی یا بی‌ادبی)")
-        }
-
-        val analysisResult = aiRepo.generateResponse(
-            prompt = analysisPrompt,
-            conversationContext = historyPairs.takeLast(50),
-            customSystemInstruction = "شما موتور تحلیل ادراکی و فرایند تفکر (Thinking Engine) هوش مصنوعی هستید. استدلال دقیق، روان و تفکیک‌شده به زبان فارسی ارائه دهید."
-        )
-
-        val cognitiveRaw = if (analysisResult is AiResult.Success) {
-            analysisResult.text.trim()
-        } else {
-            "تحلیل سریع انجام شد: تطبیق کامل با لحن مخاطب، حفظ متانت و صمیمیت."
-        }
-
-        // Parse cognitive parts for clear thinking UI
-        var histPart = cognitiveRaw
-        var personaPart = ""
-        var decisionPart = ""
-        if (cognitiveRaw.contains("تاریخچه و لحن:") || cognitiveRaw.contains("ارتباط با بیو/وضعیت:")) {
-            val lines = cognitiveRaw.lines()
-            histPart = lines.filter { it.contains("تاریخچه") || it.contains("لحن") }.joinToString("\n").ifBlank { cognitiveRaw.take(150) }
-            personaPart = lines.filter { it.contains("بیو") || it.contains("وضعیت") }.joinToString("\n").ifBlank { "استفاده از وضعیت تنها در صورت ضرورت و با سنجش زمان گذشته." }
-            decisionPart = lines.filter { it.contains("تصمیم") || it.contains("استراتژی") }.joinToString("\n").ifBlank { "پاسخ رفاقتی، مؤدبانه و صمیمی بدون اعلام ربات بودن." }
-        }
+        val histPart = "تعداد پیام‌های زمینه: ${historyPairs.size}"
+        val personaPart = "استفاده از ترجیحات ثبت‌شده"
+        val decisionPart = "تولید پاسخ در یک درخواست"
 
         // Step 2: Update thinking with cognitive findings
         updateLiveAnalysis(
@@ -316,31 +281,10 @@ class JarvisProcessor(
 
         // Stage 2: Compose natural human reply informed by cognitive analysis
         val fullSystemInstruction = buildString {
-            append("دستورالعمل نقشی و هویتی (شما دقیقاً خودِ «").append(userName).append("» هستید):\n")
-            append(basePrompt)
-            append("\n\nنام صاحب خط (هویت شما): ").append(userName)
-            if (contactName.isNotBlank()) {
-                append("\nنام مخاطب در دفترچه تلفن شما: «").append(contactName).append("» است. در صورت نیاز می‌توانی با نام صدایش بزنی.")
-            }
-            if (userBio.isNotBlank()) {
-                append("\nبیوگرافی و اطلاعات پس‌زمینه شما: ").append(userBio)
-                append("\n[نکته مهم]: این اطلاعات صرفاً پس‌زمینه زندگی شماست. به هیچ وجه آنها را طوطی‌وار تکرار نکن! فقط و فقط اگر مخاطب صراحتاً درباره موضوعی مرتبط پرسید، مثل یک آدم معمولی در خلال حرفت اشاره کن.")
-            }
-            if (currentStatus.isNotBlank()) {
-                append("\n\n[وضعیت و زمانبندی شما - بسیار مهم]:\n")
-                append("متن وضعیت ثبت شده: «").append(currentStatus).append("»\n")
-                append("ثبت شده در ساعت ").append(recordedTimeStr).append(" | الان ساعت: ").append(currentTimeStr).append(" (حدود ").append(diffMinutes).append(" دقیقه قبل)\n")
-                append("قانون طلایی وضعیت: وضعیت را عینا کپی نکن! اگر به موضوع پیام مخاطب ربطی ندارد، اصلاً نگو. اگر ربط دارد یا احوالپرسی کرده، بر اساس زمان باقیمانده بازگو کن (مثلاً: «هنوز سالنم، یه ساعت دیگه کارم تموم میشه» یا «تو مسیرم»).")
-            }
-
-            append("\n\n[فرایند تفکر و تحلیل استدلالی انجام شده]:\n").append(cognitiveRaw)
-
-            append("\n\nلحن و حس پاسخ: ").append(tone)
-            append("\nاصول مهم رفتاری و گفتاری:")
-            append("\n۱. شما یک انسان واقعی به نام «").append(userName).append("» هستی. هرگز و ابداً نگو ربات، هوش مصنوعی، مدل زبانی یا دستیار هستی.")
-            append("\n۲. لحن طرف را بخوان، اما هیچ‌وقت لحن تند یا توهین‌آمیز را تقلید نکن. اگر مخاطب عامیانه یا بی‌ادب بود، پاسخ همچنان آرام، محترمانه، کوتاه و طبیعی باشد؛ بدون طعنه، تحقیر، سرزنش یا جواب زبانی.")
-            append("\n۳. پیام‌ها کوتاه و باورپذیر باشند؛ مثل یک اس‌ام‌اس واقعی در گوشی.")
-
+            appendLine(basePrompt)
+            appendLine("نام صاحب گوشی: $userName، مخاطب: $displayName، لحن: $tone")
+            appendLine("حداکثر ${settingsRepo.getMaxSmsLength()} نویسه. فقط متن قابل ارسال.")
+            if (currentStatus.isNotBlank()) appendLine("وضعیت ثبت‌شده در $recordedTimeStr: $currentStatus")
             if (memoryContext.isNotBlank()) {
                 append("\n\nاطلاعات و آموزش‌های ثبت شده قبلی:\n")
                 append(memoryContext)
@@ -349,7 +293,7 @@ class JarvisProcessor(
                 append("\n").append(customRulePrompt)
             }
             if (historyPairs.isNotEmpty()) {
-                append("\n\nسوابق ۱۰۰ پیام اخیر این گفتگو ارسال شده‌اند؛ جریان مکالمه، موضوعات قبلی و پاسخ‌های قبلی را حفظ کن.")
+                append("\n\nسوابق پیام‌های اخیر این گفتگو ارسال شده‌اند؛ جریان مکالمه، موضوعات قبلی و پاسخ‌های قبلی را حفظ کن.")
             }
         }
 
@@ -423,6 +367,13 @@ class JarvisProcessor(
                     }
                 }
 
+                if (!settingsRepo.isAutoReplyEnabledDirect() || cancelScheduledReplyFlag ||
+                    smsRepo.getRecentMessages(sender, limit = 1).firstOrNull()?.let {
+                        it.id != incomingId && it.timestamp > receivedAt
+                    } == true) {
+                    clearLiveAnalysis()
+                    return@withContext
+                }
                 // Send SMS to recipient
                 sendAndRecordReply(
                     recipient = sender,
