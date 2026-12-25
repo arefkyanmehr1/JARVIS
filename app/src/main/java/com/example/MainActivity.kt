@@ -124,13 +124,6 @@ fun JarvisMainApp(viewModel: JarvisViewModel) {
         // Ensure continuous background processing service is active
         viewModel.ensureBackgroundServiceRunning()
 
-        // Auto check permissions on launch
-        val hasReceive = viewModel.hasSmsReceivePermission()
-        val hasSend = viewModel.hasSmsSendPermission()
-        val hasContacts = viewModel.hasContactsPermission()
-        if (!hasReceive || !hasSend || !hasContacts) {
-            permissionLauncher.launch(permissionsToRequest.toTypedArray())
-        }
     }
 
     Scaffold(
@@ -174,6 +167,7 @@ fun JarvisMainApp(viewModel: JarvisViewModel) {
                 null -> {
                     when (currentTab) {
                         MainTab.DASHBOARD -> DashboardScreen(
+                            onOpenVoice = { showVoiceAssistant = true },
                             viewModel = viewModel,
                             onRequestPermissions = requestAllPermissions
                         )

@@ -57,6 +57,7 @@ fun ArchiveSearch(app:JarvisApplication) {
     var hits by remember { mutableStateOf(emptyList<Hit>()) }
     var status by remember { mutableStateOf("") }
     var allowed by remember { mutableStateOf(false) }
+    var parsing by remember { mutableStateOf(false) }
     var confirm by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -80,10 +81,32 @@ fun ArchiveSearch(app:JarvisApplication) {
     }
     LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp)) {
         item { OutlinedTextField(person,{person=it;limit=40},Modifier.fillMaxWidth(),label={Text("نام مخاطب یا شماره")},singleLine=true) }
-        item { OutlinedTextField(word,{word=it;limit=40},Modifier.fillMaxWidth(),label={Text("عبارت داخل پیامک")},trailingIcon={
+        item { OutlinedTextField(word,{word=it;limit=40},Modifier.fillMaxWidth(),label={Text("متن پیام یا سؤال صوتی")},trailingIcon={
             TextButton({ runCatching { dictation.launch(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE,"fa-IR").putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)) }.onFailure { status="ورودی صوتی در دسترس نیست" } }) { Text("صوتی") }
         }) }
         item {
+            if(word.isNotBlank()) TextButton(enabled=!parsing,onClick={
+                parsing=true
+                val request=word
+                scope.launch {
+                    try {
+                        val fmt=SimpleDateFormat("yyyy-MM-dd",Locale.US).apply { isLenient=false }
+                        val plan=app.aiRepository.generateResponse(request,customSystemInstruction=
+                            """Extract SMS search filters only, preserving Persian text. Today is ${fmt.format(Date())}. Output JSON with string keys person (name or number), word (literal term), day (Gregorian yyyy-MM-dd). Empty string for missing fields. No markdown.""")
+                        if(plan is AiResult.Success && word==request) {
+                            val obj=org.json.JSONObject(plan.text.substringAfter('{').substringBeforeLast('}').let { "{$it}" })
+                            val date=obj.optString("day").takeIf { it.isNotBlank() }?.let { fmt.parse(it)?.time }
+                            person=obj.getString("person")
+                            word=obj.getString("word")
+                            day=date
+                            limit=40
+                            status="فیلترها را بررسی کن"
+                        } else if(plan is AiResult.Error) status=plan.message
+                    } catch(e:CancellationException) { throw e }
+                      catch(_:Exception) { status="فیلترها را دستی وارد کن" }
+                    finally { parsing=false }
+                }
+            }) { Text(if(parsing) "در حال تشخیص…" else "ارسال سؤال به مدل و تنظیم فیلترها") }
             Row {
                 TextButton({
                     val now=Calendar.getInstance()

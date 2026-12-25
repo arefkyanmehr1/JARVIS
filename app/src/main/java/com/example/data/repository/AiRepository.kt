@@ -65,7 +65,7 @@ class AiRepository(
         val systemInstruction = customSystemInstruction ?: settingsRepo.getSystemPrompt()
         val maxTokens = 2048
 
-        var lastErrorMessage = "ط®ط·ط§غŒ ظ†ط§ط´ظ†ط§ط®طھظ‡"
+        var lastErrorMessage = "خطای ناشناخته"
         var lastErrorCode: Int? = null
 
         // Sequential failover loop over active keys
@@ -123,8 +123,8 @@ class AiRepository(
                                 logDao.insertLog(
                                     ActivityLogEntity(
                                         type = "AI",
-                                        title = "ظ¾ط§ط³ط® ط§ط² OpenAI ($targetModel)",
-                                        description = "ظ¾ط§ط³ط® ظ‡ظˆط´ظ…ظ†ط¯ ط¨ط§ ع©ظ„غŒط¯ ${keyEntity.name} ط¯ط± $latency ظ…غŒظ„غŒâ€Œط«ط§ظ†غŒظ‡ ط¯ط±غŒط§ظپطھ ط´ط¯.",
+                                        title = "پاسخ از OpenAI ($targetModel)",
+                                        description = "پاسخ هوشمند با کلید ${keyEntity.name} در $latency میلی‌ثانیه دریافت شد.",
                                         status = "SUCCESS"
                                     )
                                 )
@@ -149,7 +149,7 @@ class AiRepository(
                             logDao.insertLog(
                                 ActivityLogEntity(
                                     type = "API",
-                                    title = "ط®ط·ط§غŒ OpenAI (${keyEntity.name} - ع©ط¯ $code)",
+                                    title = "خطای OpenAI (${keyEntity.name} - کد $code)",
                                     description = friendlyMsg,
                                     status = "WARNING"
                                 )
@@ -163,7 +163,7 @@ class AiRepository(
                         logDao.insertLog(
                             ActivityLogEntity(
                                 type = "API",
-                                title = "ط§ط³طھط«ظ†ط§ ط¯ط± ط§ط±طھط¨ط§ط· ط¨ط§ OpenAI (${keyEntity.name})",
+                                title = "استثنا در ارتباط با OpenAI (${keyEntity.name})",
                                 description = friendlyEx,
                                 status = "FAILED"
                             )
@@ -219,8 +219,8 @@ class AiRepository(
                                 logDao.insertLog(
                                     ActivityLogEntity(
                                         type = "AI",
-                                        title = "ظ¾ط§ط³ط® ط§ط² AIML API ($targetModel)",
-                                        description = "ظ¾ط§ط³ط® ط¨ط§ ع©ظ„غŒط¯ ${keyEntity.name} ط¯ط± $latency ظ…غŒظ„غŒâ€Œط«ط§ظ†غŒظ‡ ط¯ط±غŒط§ظپطھ ط´ط¯.",
+                                        title = "پاسخ از AIML API ($targetModel)",
+                                        description = "پاسخ با کلید ${keyEntity.name} در $latency میلی‌ثانیه دریافت شد.",
                                         status = "SUCCESS"
                                     )
                                 )
@@ -296,7 +296,7 @@ class AiRepository(
                                     relayRes.getOrNull()
                                 } else {
                                     // Fallback to direct call if relay errored
-                                    val err = relayRes.exceptionOrNull()?.message ?: "ط®ط·ط§غŒ ظ†ط§ط´ظ†ط§ط®طھظ‡ ط¯ط± ط±ظ„ظ‡"
+                                    val err = relayRes.exceptionOrNull()?.message ?: "خطای ناشناخته در رله"
                                     lastErrorMessage = err
                                     val directResponse = GeminiClient.apiService.generateContent(
                                         model = targetModel,
@@ -331,12 +331,12 @@ class AiRepository(
                             if (!candidateText.isNullOrBlank()) {
                                 val latency = System.currentTimeMillis() - callStart
                                 if (keyEntity.id > 0) apiKeyDao.recordSuccess(keyEntity.id)
-                                val bridgeInfo = if (useRelay && relayUrl.isNotBlank()) "ط§ط² ط·ط±غŒظ‚ ط±ظ„ظ‡ ظ‡ط§ط³طھ ط¨ط¯ظˆظ† ظپغŒظ„طھط±ط´ع©ظ†" else "ظ…ط³طھظ‚غŒظ…"
+                                val bridgeInfo = if (useRelay && relayUrl.isNotBlank()) "از طریق رله هاست بدون فیلترشکن" else "مستقیم"
                                 logDao.insertLog(
                                     ActivityLogEntity(
                                         type = "AI",
-                                        title = "طھظˆظ„غŒط¯ ظ¾ط§ط³ط® ط¨ط§ Gemini ($targetModel)",
-                                        description = "ظ¾ط§ط³ط® ط¨ط§ ظ…ط¯ظ„ $targetModel ظˆ ع©ظ„غŒط¯ ${keyEntity.name} ($bridgeInfo) ط¯ط± $latency ظ…غŒظ„غŒâ€Œط«ط§ظ†غŒظ‡ ط¯ط±غŒط§ظپطھ ط´ط¯.",
+                                        title = "تولید پاسخ با Gemini ($targetModel)",
+                                        description = "پاسخ با مدل $targetModel و کلید ${keyEntity.name} ($bridgeInfo) در $latency میلی‌ثانیه دریافت شد.",
                                         status = "SUCCESS"
                                     )
                                 )
@@ -411,8 +411,8 @@ class AiRepository(
                                 logDao.insertLog(
                                     ActivityLogEntity(
                                         type = "AI",
-                                        title = "طھظˆظ„غŒط¯ ظ¾ط§ط³ط® ط¨ط§ DeepSeek ($targetModel)",
-                                        description = "ظ¾ط§ط³ط® ط¨ط§ ظ…ط¯ظ„ $targetModel ظˆ ع©ظ„غŒط¯ ${keyEntity.name} ط¯ط± $latency ظ…غŒظ„غŒâ€Œط«ط§ظ†غŒظ‡ ط¯ط±غŒط§ظپطھ ط´ط¯.",
+                                        title = "تولید پاسخ با DeepSeek ($targetModel)",
+                                        description = "پاسخ با مدل $targetModel و کلید ${keyEntity.name} در $latency میلی‌ثانیه دریافت شد.",
                                         status = "SUCCESS"
                                     )
                                 )
@@ -472,14 +472,14 @@ class AiRepository(
                     val authHeader = if (trimmedKey.startsWith("Bearer ", ignoreCase = true)) trimmedKey else "Bearer $trimmedKey"
                     val request = DeepSeekRequest(
                         model = targetModel,
-                        messages = listOf(DeepSeekMessage(role = "user", content = "ط³ظ„ط§ظ…! ط¯ط± غŒع© ع©ظ„ظ…ظ‡ ظ¾ط§ط³ط® ط¨ط¯ظ‡: ط¢ظ…ط§ط¯ظ‡")),
+                        messages = listOf(DeepSeekMessage(role = "user", content = "سلام! در یک کلمه پاسخ بده: آماده")),
                         maxTokens = 25
                     )
                     val response = OpenAiClient.apiService.createChatCompletion(authHeader, request)
                     if (response.isSuccessful) {
                         val text = response.body()?.choices?.firstOrNull()?.message?.content
                         if (!text.isNullOrBlank()) Result.success(text.trim())
-                        else Result.failure(Exception("ظ¾ط§ط³ط® ط¯ط±غŒط§ظپطھغŒ ط®ط§ظ„غŒ ط¨ظˆط¯."))
+                        else Result.failure(Exception("پاسخ دریافتی خالی بود."))
                     } else {
                         Result.failure(Exception(OpenAiClient.parseHttpError(response.code(), response.errorBody()?.string())))
                     }
@@ -494,14 +494,14 @@ class AiRepository(
                     val authHeader = if (trimmedKey.startsWith("Bearer ", ignoreCase = true)) trimmedKey else "Bearer $trimmedKey"
                     val request = DeepSeekRequest(
                         model = targetModel,
-                        messages = listOf(DeepSeekMessage(role = "user", content = "ظ¾ط§ط³ط® غŒع© ع©ظ„ظ…ظ‡â€Œط§غŒ: ط¢ظ…ط§ط¯ظ‡")),
+                        messages = listOf(DeepSeekMessage(role = "user", content = "پاسخ یک کلمه‌ای: آماده")),
                         maxTokens = 25
                     )
                     val response = AimlClient.apiService.createChatCompletion(authHeader, request)
                     if (response.isSuccessful) {
                         val text = response.body()?.choices?.firstOrNull()?.message?.content
                         if (!text.isNullOrBlank()) Result.success(text.trim())
-                        else Result.failure(Exception("ظ¾ط§ط³ط® ط¯ط±غŒط§ظپطھغŒ ط®ط§ظ„غŒ ط¨ظˆط¯."))
+                        else Result.failure(Exception("پاسخ دریافتی خالی بود."))
                     } else {
                         Result.failure(Exception(AimlClient.parseHttpError(response.code(), response.errorBody()?.string())))
                     }
@@ -523,7 +523,7 @@ class AiRepository(
                 val candidateModels = listOf(preferredModel)
 
                 val request = GeminiRequest(
-                    contents = listOf(GeminiContent(role = "user", parts = listOf(GeminiPart(text = "ظ¾ط§ط³ط® ع©ظˆطھط§ظ‡ طھع©â€Œع©ظ„ظ…ظ‡â€Œط§غŒ ط¨ط¯ظ‡: ط¢ظ†ظ„ط§غŒظ†")))),
+                    contents = listOf(GeminiContent(role = "user", parts = listOf(GeminiPart(text = "پاسخ کوتاه تک‌کلمه‌ای بده: آنلاین")))),
                     generationConfig = GeminiConfig(maxOutputTokens = 20)
                 )
 
@@ -580,10 +580,10 @@ class AiRepository(
                 }
 
                 if (!responseText.isNullOrBlank()) {
-                    val viaStr = if (viaRelaySuccess) "ط¨ط¯ظˆظ† ظپغŒظ„طھط±ط´ع©ظ† ط§ط² ط·ط±غŒظ‚ ط±ظ„ظ‡ ظ‡ط§ط³طھ" else "ظ…ط³طھظ‚غŒظ…"
-                    Result.success("ط¢ظ…ط§ط¯ظ‡ ظ¾ط§ط³ط®ع¯ظˆغŒغŒ ($viaStr - ظ…ط¯ظ„: $successfulModel) -> $responseText")
+                    val viaStr = if (viaRelaySuccess) "بدون فیلترشکن از طریق رله هاست" else "مستقیم"
+                    Result.success("آماده پاسخگویی ($viaStr - مدل: $successfulModel) -> $responseText")
                 } else {
-                    Result.failure(lastException ?: Exception("ط¹ط¯ظ… ط¨ط±ظ‚ط±ط§ط±غŒ ط§طھطµط§ظ„ ط¨ظ‡ ط³ط±ظˆط± Gemini"))
+                    Result.failure(lastException ?: Exception("عدم برقراری اتصال به سرور Gemini"))
                 }
             }
 
@@ -594,14 +594,14 @@ class AiRepository(
                     val authHeader = if (trimmedKey.startsWith("Bearer ", ignoreCase = true)) trimmedKey else "Bearer $trimmedKey"
                     val request = DeepSeekRequest(
                         model = targetModel,
-                        messages = listOf(DeepSeekMessage(role = "user", content = "ظ¾ط§ط³ط® ع©ظˆطھط§ظ‡ طھع©â€Œع©ظ„ظ…ظ‡â€Œط§غŒ ط¨ط¯ظ‡: ط¢ظ†ظ„ط§غŒظ†")),
+                        messages = listOf(DeepSeekMessage(role = "user", content = "پاسخ کوتاه تک‌کلمه‌ای بده: آنلاین")),
                         maxTokens = 25
                     )
                     val response = DeepSeekClient.apiService.createChatCompletion(authHeader, request)
                     if (response.isSuccessful) {
                         val text = response.body()?.choices?.firstOrNull()?.message?.content
                         if (!text.isNullOrBlank()) Result.success(text.trim())
-                        else Result.failure(Exception("ظ¾ط§ط³ط® ط¯ط±غŒط§ظپطھغŒ ط§ط² ط³ط±ظˆط± DeepSeek ط®ط§ظ„غŒ ط¨ظˆط¯."))
+                        else Result.failure(Exception("پاسخ دریافتی از سرور DeepSeek خالی بود."))
                     } else {
                         Result.failure(Exception(DeepSeekClient.parseHttpError(response.code(), response.errorBody()?.string())))
                     }

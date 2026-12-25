@@ -73,6 +73,7 @@ import java.util.Locale
 @Composable
 fun DashboardScreen(
     viewModel: JarvisViewModel,
+    onOpenVoice: () -> Unit,
     onRequestPermissions: () -> Unit
 ) {
     val isAutoReplyOn by viewModel.isAutoReplyEnabled.collectAsState()
@@ -106,7 +107,13 @@ fun DashboardScreen(
             .verticalScroll(rememberScrollState())
             .padding(14.dp)
     ) {
-        // Compact & Balanced Master Reactor Card
+        Button(onClick = onOpenVoice, modifier = Modifier.fillMaxWidth().height(58.dp),
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp)) {
+            Icon(Icons.Filled.Psychology, null)
+            Spacer(Modifier.width(10.dp))
+            Text("گفتگو با جارویس", fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        }
+        Spacer(Modifier.height(12.dp))
         JarvisHudCard(
             borderColor = if (isAutoReplyOn) JarvisAccent.copy(alpha = 0.8f) else MaterialTheme.colorScheme.outline
         ) {

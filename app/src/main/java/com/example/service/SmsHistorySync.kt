@@ -34,7 +34,7 @@ class SmsHistorySync(
         if (addresses.isEmpty()) return 0
 
         val placeholders = addresses.joinToString(",") { "?" }
-        val selection = "address IN ($placeholders)"
+        val selection = "address IN ($placeholders) AND type IN (1,2)"
         val selectionArgs = addresses.toTypedArray()
 
         var imported = 0
@@ -51,7 +51,7 @@ class SmsHistorySync(
                 ),
                 selection,
                 selectionArgs,
-                Telephony.Sms.DATE + " ASC"
+                Telephony.Sms.DATE + " DESC"
             )?.use { cursor ->
                 val addressIndex = cursor.getColumnIndex(Telephony.Sms.ADDRESS)
                 val bodyIndex = cursor.getColumnIndex(Telephony.Sms.BODY)
@@ -62,7 +62,8 @@ class SmsHistorySync(
                     return@use
                 }
 
-                while (cursor.moveToNext()) {
+                val names = mutableMapOf<String, String?>()
+                while (cursor.moveToNext() && cursor.position < 48) {
                     val smsAddress = cursor.getString(addressIndex)?.trim().orEmpty()
                     val body = cursor.getString(bodyIndex)?.trim().orEmpty()
                     val timestamp = cursor.getLong(dateIndex)
@@ -91,7 +92,7 @@ class SmsHistorySync(
                         continue
                     }
 
-                    val contactName = ContactHelper.getContactName(context, smsAddress)
+                    val contactName = names.getOrPut(smsAddress) { ContactHelper.getContactName(context, smsAddress) }
                     // SmsRepository already provides the project's canonical
                     // message-hash implementation.
                     val hash = SmsRepository.computeMessageHash(

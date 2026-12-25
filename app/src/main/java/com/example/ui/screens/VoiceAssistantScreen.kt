@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.*
 import androidx.core.content.ContextCompat
 import com.example.JarvisApplication
 import com.example.voice.*
+import kotlinx.coroutines.launch
 
 @Composable
 fun VoiceAssistantScreen(onClose:()->Unit) {
@@ -87,6 +88,15 @@ fun VoiceAssistantScreen(onClose:()->Unit) {
             if(state.userText.isNotBlank()) Text(state.userText,color=colors.onSurfaceVariant)
             if(state.assistantText.isNotBlank()) Card(Modifier.fillMaxWidth().animateContentSize()) {
                 SelectionContainerText(state.assistantText)
+                var saved by remember(state.userText) { mutableStateOf(false) }
+                TextButton(enabled=!saved, onClick={
+                    val fact=state.userText
+                    scope.launch {
+                        app.memoryRepository.insertMemory(com.example.data.local.entity.MemoryEntity(
+                            title="گفتگوی صوتی", content=fact, source="PRIVATE_ASSISTANT"))
+                        saved=true
+                    }
+                }) { Text(if(saved) "در حافظهٔ دستیار ذخیره شد" else "حرفم را به خاطر بسپار • فقط دستیار") }
                 TextButton(onClick={androidx.core.content.ContextCompat.startActivity(app,Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,state.assistantText),null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),null)}) { Text("اشتراک پاسخ") }
             }
             HorizontalDivider()

@@ -16,7 +16,7 @@ suspend fun JarvisApplication.converse(text: String, voice: Boolean = false): Ai
     val instruction = buildString {
         appendLine("تو جارویس، دستیار صاحب گوشی هستی. به زبان و با لحن متناسب با بافت گفتگو جواب بده. در درد دل اول گوش بده. اقدام یا ذخیره‌ای که انجام نشده را ادعا نکن.")
         if (voice) appendLine("برای شنیدن، کوتاه و بدون نشانه‌گذاری نمایشی جواب بده.")
-        appendLine(memoryRepository.getMemoryContextString(40).take(5500))
+        appendLine(memoryRepository.getMemoryContextString(40, text, personal = true))
     }
     val result = try {
         withTimeoutOrNull(if (voice) 18000L else 45000L) {

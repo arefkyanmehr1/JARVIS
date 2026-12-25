@@ -84,6 +84,8 @@ class NotificationHelper(private val context: Context) {
             .setContentTitle("JARVIS: پایش و تحلیل هوشمند فعال است")
             .setContentText(statusText)
             .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setOnlyAlertOnce(true)
+            .setVisibility(NotificationCompat.VISIBILITY_SECRET)
             .setOngoing(true)
             .setContentIntent(pendingIntent)
             .build()

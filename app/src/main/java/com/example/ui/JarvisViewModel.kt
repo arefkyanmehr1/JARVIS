@@ -94,7 +94,7 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
 
     // Auto reply status
     val isAutoReplyEnabled: StateFlow<Boolean> = settingsRepo.isAutoReplyEnabled()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
     fun setAutoReplyEnabled(enabled: Boolean) {
         viewModelScope.launch {
@@ -345,25 +345,9 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
             } else 0
 
             val fullPrompt = buildString {
-                append("دستورالعمل نقشی و هویتی (شما دقیقاً خودِ «").append(userName).append("» هستید):\n")
-                append(basePrompt)
-                append("\n\nنام صاحب خط: ").append(userName)
-                if (userBio.isNotBlank()) {
-                    append("\nبیوگرافی و مشخصات من: ").append(userBio)
-                    append("\n[نکته مهم]: این اطلاعات صرفاً پس‌زمینه زندگی شماست و تنها در صورتی که مرتبط بود استفاده کن، نه اینکه طوطی‌وار تکرار کنی.")
-                }
-                if (currentStatus.isNotBlank()) {
-                    append("\n\n[وضعیت زمانی و مکانی شما]:\n")
-                    append("متن وضعیت: «").append(currentStatus).append("» (ثبت در ").append(recordedTimeStr).append(" - ").append(diffMinutes).append(" دقیقه پیش | اکنون ساعت ").append(currentTimeStr).append(")\n")
-                    append("وضعیت را عینا کپی نکن؛ متناسب با زمان باقیمانده و با لحن طبیعی انسانی پاسخ بده.")
-                }
-
-                append("\n\nلحن و حس پاسخ: ").append(tone)
-                append("\nاصول مهم رفتاری و گفتاری:")
-                append("\n۱. شما یک انسان واقعی به نام «").append(userName).append("» هستی. هرگز اعلام نکن که ربات، هوش مصنوعی یا دستیار هستی.")
-                append("\n۲. اگر مخاطب عامیانه، محلی (لری و...) یا بی‌ادب بود: هرگز بی‌ادبی نکن؛ با خنده، شوخ‌طبعی و احترام صمیمانه جواب بده.")
-                append("\n۳. پاسخ کوتاه، صمیمی و مثل اس‌ام‌اس‌های واقعی گوشی باشد.")
-
+                appendLine(basePrompt)
+                appendLine("نام صاحب گوشی: $userName، لحن: $tone")
+                if (currentStatus.isNotBlank()) appendLine("وضعیت ثبت‌شده در $recordedTimeStr: $currentStatus")
                 if (memoryContext.isNotBlank()) {
                     append("\n\nاطلاعات و آموزش‌های حافظه:\n").append(memoryContext)
                 }
@@ -762,7 +746,7 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
                     "هوش مصنوعی اطلاعات شما را عمیقاً تحلیل کرد:\n$summary"
                 }
                 is AiResult.Error -> {
-                    "تحلیل هوش مصنوعی: تمام اطلاعات هویتی، بیوگرافی و وضعیت‌ها به عنوان پس‌زمینه مفهومی در حافظه پردازنده تثبیت شدند."
+                    "تحلیل تحلیل ذخیره نشد. ${result.message}"
                 }
             }
 
@@ -774,7 +758,7 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
 
     // Gemini Relay Bridge (Host -> Google Apps Script -> Gemini API)
     val isGeminiRelayEnabled: StateFlow<Boolean> = settingsRepo.observeGeminiRelayEnabled()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
     val geminiRelayUrl: StateFlow<String> = settingsRepo.observeGeminiRelayUrl()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), SettingsRepository.DEFAULT_GEMINI_RELAY_URL)

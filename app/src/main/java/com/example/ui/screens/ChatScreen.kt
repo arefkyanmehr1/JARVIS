@@ -86,7 +86,8 @@ fun ChatScreen(viewModel: JarvisViewModel) {
 
     LaunchedEffect(messages.size, isGenerating) {
         if (messages.isNotEmpty()) {
-            listState.animateScrollToItem(messages.size - 1)
+            if (listState.firstVisibleItemIndex + 6 < messages.size) listState.scrollToItem(messages.size - 1)
+            else listState.animateScrollToItem(messages.size - 1)
         }
     }
 
@@ -224,46 +225,9 @@ fun ChatScreen(viewModel: JarvisViewModel) {
             }
         }
 
-        // Quick Training Shortcuts Chip Row
-        LazyRow(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            val quickPrompts = listOf(
-                "یادت باشه اسمم $userName هست" to "نام من",
-                "همیشه خیلی کوتاه و صمیمی جواب بده" to "لحن صمیمی",
-                "هرگز نگو من هوش مصنوعی هستم" to "عدم معرفی AI",
-                "اگر فامیلی پیام داد رسمی سلام کن" to "قانون احترام"
-            )
-            items(quickPrompts) { (trainPhrase, chipLabel) ->
-                Surface(
-                    modifier = Modifier.clickable {
-                        textInput = trainPhrase
-                    },
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                    border = BorderStroke(0.6.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.ModelTraining,
-                            contentDescription = null,
-                            tint = JarvisAccent,
-                            modifier = Modifier.size(12.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = chipLabel,
-                            fontSize = 10.sp,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                }
+        if (messages.any { it.sender == "USER" }) {
+            androidx.compose.material3.TextButton(onClick = { showTrainDialog = true }) {
+                Text("بازبینی و ذخیرهٔ آخرین پیام من در حافظه")
             }
         }
 
@@ -388,7 +352,7 @@ fun ChatScreen(viewModel: JarvisViewModel) {
     // Modal Dialog to explicitly train persona facts/rules
     if (showTrainDialog) {
         var ruleTitle by remember { mutableStateOf("") }
-        var ruleContent by remember { mutableStateOf("") }
+        var ruleContent by remember { mutableStateOf(messages.lastOrNull { it.sender=="USER" }?.content.orEmpty()) }
 
         AlertDialog(
             onDismissRequest = { showTrainDialog = false },
@@ -402,7 +366,7 @@ fun ChatScreen(viewModel: JarvisViewModel) {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = "دستورات و اطلاعاتی که اینجا می‌نویسید، برای همیشه در حافظه هوش مصنوعی ثبت می‌شود تا در پاسخ پیامک‌ها مانند شما فکر و صحبت کند:",
+                        text = "این نکته در حافظهٔ محلی ذخیره و در گفتگو و پاسخ پیامکی به مدل فرستاده می‌شود. از مدیریت حافظه می‌توانی پاکش کنی.",
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

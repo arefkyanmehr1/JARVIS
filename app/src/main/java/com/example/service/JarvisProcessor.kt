@@ -38,27 +38,22 @@ class JarvisProcessor(
         private val _liveAnalysisState = MutableStateFlow(AiAnalysisState())
         val liveAnalysisState: StateFlow<AiAnalysisState> = _liveAnalysisState.asStateFlow()
 
-        @Volatile
-        private var sendImmediatelyFlag = false
-        @Volatile
-        private var cancelScheduledReplyFlag = false
-
-        fun triggerSendImmediately() {
-            sendImmediatelyFlag = true
+        private class Pending {
+            @Volatile var sendNow = false
+            @Volatile var cancelled = false
         }
-
-        fun cancelScheduledReply() {
-            cancelScheduledReplyFlag = true
-        }
-
-        fun updateLiveAnalysis(state: AiAnalysisState) {
+        private var visible: Pending? = null
+        @Synchronized fun triggerSendImmediately() { visible?.sendNow = true }
+        @Synchronized fun cancelScheduledReply() { visible?.cancelled = true }
+        @Synchronized private fun publish(pending: Pending, state: AiAnalysisState) {
+            visible = pending
             _liveAnalysisState.value = state
         }
-
-        fun clearLiveAnalysis() {
-            _liveAnalysisState.value = AiAnalysisState()
-            sendImmediatelyFlag = false
-            cancelScheduledReplyFlag = false
+        @Synchronized private fun clear(pending: Pending) {
+            if (visible === pending) {
+                visible = null
+                _liveAnalysisState.value = AiAnalysisState()
+            }
         }
     }
 
@@ -152,7 +147,8 @@ class JarvisProcessor(
                 return@withContext
             }
             "FIXED_REPLY" -> {
-                val fixedText = ruleResult.fixedReplyText ?: "پیام شما دریافت شد. در اسرع وقت پاسخ خواهم داد."
+                if (!settingsRepo.isAutoReplyEnabledDirect()) return@withContext
+                val fixedText = ruleResult.fixedReplyText?.takeIf { it.isNotBlank() } ?: return@withContext
                 sendAndRecordReply(sender, fixedText, isAi = false, ruleName = matchedRuleName, targetSubId = selectedSimId)
                 return@withContext
             }
@@ -214,7 +210,7 @@ class JarvisProcessor(
                 Pair(role, msg.body)
             }
 
-        val memoryContext = memoryRepo.getMemoryContextString()
+        val memoryContext = memoryRepo.getMemoryContextString(query = messageBody)
         val basePrompt = settingsRepo.getSystemPrompt()
         val customRulePrompt = ruleResult.customAiPrompt?.let { "\n[دستور سفارشی برای این مخاطب]: $it\n" } ?: ""
         val tone = settingsRepo.getAiTone()
@@ -242,7 +238,9 @@ class JarvisProcessor(
         }
         val scheduledSendTimeStr = if (delayMinutes > 0) timeFormat.format(scheduledSendCal.time) else currentTimeStr
 
-        // Step 1: Thinking Initialization - Scanning records
+        val pending = Pending()
+        fun updateLiveAnalysis(state: AiAnalysisState) = publish(pending, state)
+        fun clearLiveAnalysis() = clear(pending)
         updateLiveAnalysis(
             AiAnalysisState(
                 isAnalyzing = true,
@@ -317,12 +315,8 @@ class JarvisProcessor(
                     .trim()
 
                 if (replyText.length > maxLen) {
-                    replyText = replyText.take(maxLen) + "..."
+                    replyText = replyText.take((maxLen - 1).coerceAtLeast(0)) + "…"
                 }
-
-                // Reset flags
-                sendImmediatelyFlag = false
-                cancelScheduledReplyFlag = false
 
                 // 8. Human-like Delay Mechanism (Configurable custom minutes with live countdown)
                 if (delayMinutes > 0) {
@@ -336,12 +330,12 @@ class JarvisProcessor(
                     )
 
                     for (remainingSec in totalDelaySeconds downTo 1) {
-                        if (cancelScheduledReplyFlag) {
+                        if (pending.cancelled) {
                             logRepo.log("AI", "ارسال پیامک توسط کاربر لغو شد", "پاسخ آماده ارسال به $displayName لغو گردید.", "INFO", sender)
                             clearLiveAnalysis()
                             return@withContext
                         }
-                        if (sendImmediatelyFlag) {
+                        if (pending.sendNow) {
                             logRepo.log("AI", "دستور ارسال فوری پیامک صادر شد", "ارسال بدون معطلی به $displayName", "INFO", sender)
                             break
                         }
@@ -367,7 +361,7 @@ class JarvisProcessor(
                     }
                 }
 
-                if (!settingsRepo.isAutoReplyEnabledDirect() || cancelScheduledReplyFlag ||
+                if (!settingsRepo.isAutoReplyEnabledDirect() || pending.cancelled ||
                     smsRepo.getRecentMessages(sender, limit = 1).firstOrNull()?.let {
                         it.id != incomingId && it.timestamp > receivedAt
                     } == true) {

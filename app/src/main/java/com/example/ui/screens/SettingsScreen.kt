@@ -880,13 +880,13 @@ fun SettingsScreen(viewModel: JarvisViewModel) {
                         Spacer(modifier = Modifier.width(8.dp))
                         Column {
                             Text(
-                                text = "فعال‌سازی رله معکوس هاست (Bypass Proxy)",
+                                text = "ارسال از طریق سرور واسط",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "ارسال درخواست‌های Gemini از هاست و Google Apps Script بدون نیاز به فیلترشکن",
+                                text = "سرور واسط کلید و متن درخواست را دریافت می‌کند. فقط برای سرور مورد اعتماد روشن کن.",
                                 fontSize = 9.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
