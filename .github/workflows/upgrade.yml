@@ -1,0 +1,37 @@
+name: Android upgrade check
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/upgrade.yml', '.github/verify-update.sh']
+permissions:
+  contents: read
+jobs:
+  upgrade:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check published APKs
+        run: |
+          for v in 1.4.0 1.5.1 1.6.0 2.0.0 2.1.0 2.1.1; do
+            file="JARVIS-v$v"
+            if [[ "$v" == 1.4.0 ]]; then file="$file-debug"; fi
+            curl -fsSL --retry 3 "https://github.com/$GITHUB_REPOSITORY/releases/download/v$v/$file.apk" -o "JARVIS-v$v.apk"
+          done
+          bash .github/verify-update.sh JARVIS-v*.apk
+      - name: Enable emulator acceleration
+        run: sudo chmod 666 /dev/kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          arch: x86_64
+          target: google_apis
+          script: |
+            adb install JARVIS-v2.0.0.apk
+            adb shell dumpsys package com.aistudio.jarvis.smsai | grep -E 'versionCode=|firstInstallTime='
+            adb install -r JARVIS-v2.1.1.apk
+            adb shell dumpsys package com.aistudio.jarvis.smsai | grep -E 'versionCode=|firstInstallTime='
+            adb shell am start -W -n com.aistudio.jarvis.smsai/com.example.MainActivity
+            sleep 5
+            adb shell pidof com.aistudio.jarvis.smsai
