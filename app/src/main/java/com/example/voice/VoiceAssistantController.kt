@@ -1,144 +1,63 @@
 package com.example.voice
 
-import android.app.KeyguardManager
-import android.content.*
-import android.media.MediaPlayer
-import android.os.*
-import android.speech.*
-import android.speech.tts.*
-import com.example.*
-import com.example.data.repository.AiResult
+import android.annotation.SuppressLint
+import android.media.*
+import android.os.SystemClock
 import kotlinx.coroutines.*
-import java.io.File
-import java.util.Locale
+import kotlin.math.max
 
-class VoiceAssistantController(private val app: JarvisApplication, private val scope: CoroutineScope) {
-    data class State(val status:String="آماده", val userText:String="", val assistantText:String="", val busy:Boolean=false)
-    private var state = State()
-    var onState: (State)->Unit = {}
-    var onIdle: (Boolean)->Unit = {}
-    private var recognizer: SpeechRecognizer? = null
-    private var job: Job? = null
-    private var player: MediaPlayer? = null
-    private var tts: TextToSpeech? = null
-    private var generation = 0
-    private var file: File? = null
-    private var background = false
-    private fun locked() = background && app.getSystemService(KeyguardManager::class.java).isDeviceLocked
-    private fun emit(next: State) { state = next; onState(next) }
+internal fun matchesWake(text:String, phrase:String) =
+    phrase.isNotBlank() && text.startsWith(phrase,true) &&
+        (text.length==phrase.length || text[phrase.length] in " ،,؟")
 
-    fun start(wake:String? = null) {
-        stop()
-        background = wake != null
-        val token = generation
-        emit(State(if (background) "منتظر فراخوان" else "گوش می‌دم…", busy=true))
+internal class VoiceFault(val reason:String):Exception(reason)
+
+internal object Mic {
+    @SuppressLint("MissingPermission")
+    suspend fun phrase(waitMs:Long, wake:Boolean, onLevel:(Float)->Unit,
+                       onSpeech:(ShortArray)->Unit={}):List<ShortArray> = withContext(Dispatchers.IO) {
+        val min=AudioRecord.getMinBufferSize(16000,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT)
+        if(min<=0) throw VoiceFault("ورودی میکروفون آماده نیست")
+        val mic=AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION,16000,
+            AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT,max(min*2,6400))
         try {
-            val engine = if (wake != null && Build.VERSION.SDK_INT >= 31)
-                SpeechRecognizer.createOnDeviceSpeechRecognizer(app)
-            else SpeechRecognizer.createSpeechRecognizer(app)
-            recognizer = engine
-            engine.setRecognitionListener(object: RecognitionListener {
-                override fun onReadyForSpeech(params:Bundle?) {}
-                override fun onBeginningOfSpeech() {}
-                override fun onRmsChanged(rmsdB:Float) {}
-                override fun onBufferReceived(buffer:ByteArray?) {}
-                override fun onEndOfSpeech() {}
-                override fun onEvent(eventType:Int,params:Bundle?) {}
-                override fun onError(error:Int) {
-                    if(token != generation) return
-                    val normal = error == 6 || error == 7
-                    finish(if(normal) "صدایی دریافت نشد" else "تشخیص گفتار در دسترس نیست ($error)", !normal)
+            mic.startRecording()
+            if(mic.recordingState!=AudioRecord.RECORDSTATE_RECORDING) throw VoiceFault("میکروفون در دسترس نیست")
+            val frames=mutableListOf<ShortArray>()
+            val pre=ArrayDeque<ShortArray>()
+            var floor=75.0
+            var quiet=0
+            var voiced=0
+            var index=0
+            val deadline=SystemClock.elapsedRealtime()+waitMs
+            while(isActive) {
+                if(frames.isEmpty() && SystemClock.elapsedRealtime()>deadline) break
+                val f=ShortArray(WakePattern.N)
+                val read=mic.read(f,0,f.size)
+                if(read<=0) throw VoiceFault("دسترسی به میکروفون قطع شد")
+                val rms=WakePattern.rms(f)
+                if(index++%4==0) onLevel((rms/2800).toFloat().coerceIn(0f,1f))
+                val active=rms>max(100.0,floor*(if(frames.isEmpty()) 2.65 else 1.8))
+                if(frames.isEmpty()) {
+                    floor=.96*floor+.04*rms.coerceAtMost(floor*3)
+                    pre.addLast(f)
+                    if(pre.size>10) pre.removeFirst()
+                    voiced=if(active) voiced+1 else 0
+                    if(voiced<3) continue
+                    frames.addAll(pre)
+                    frames.forEach(onSpeech)
+                } else {
+                    frames.add(f)
+                    onSpeech(f)
+                    quiet=if(active) 0 else quiet+1
+                    if(quiet >= (if(wake) 13 else 36) || frames.size >= (if(wake) 150 else 1500)) break
                 }
-                override fun onPartialResults(partialResults:Bundle?) {
-                    if(token == generation && !background) emit(state.copy(userText=words(partialResults)))
-                }
-                override fun onResults(results:Bundle?) {
-                    if(token != generation) return
-                    val raw = words(results)
-                    if (locked() || raw.isEmpty() || (wake != null && !matchesWake(raw,wake))) {
-                        finish("آماده"); return
-                    }
-                    val text = if(wake == null) raw else raw.drop(wake.length).trimStart(' ', '،', ',','؟')
-                    if(text.isBlank()) {
-                        start("")
-                        return
-                    }
-                    emit(State("دارم فکر می‌کنم…",text,busy=true))
-                    job = scope.launch {
-                        try {
-                            when(val result = app.converse(text,true)) {
-                                is AiResult.Error -> finish(result.message)
-                                is AiResult.Success -> {
-                                    if(locked()) { finish("گوشی قفل است"); return@launch }
-                                    emit(state.copy(status="آماده‌سازی صدا…",assistantText=result.text))
-                                    val audio = if(app.getSharedPreferences("voice",0).getBoolean("cloud",false))
-                                        runCatching { GeminiSpeech.synthesize(app,result.text) }.getOrNull() else null
-                                    ensureActive()
-                                    if (locked()) finish("گوشی قفل است")
-                                    else if(audio == null || !play(audio,token)) local(result.text, token)
-                                }
-                            }
-                        } catch(e:CancellationException) { throw e }
-                          catch(_:Exception) { finish("پاسخ آماده نشد") }
-                    }
-                }
-            })
-            engine.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "fa-IR")
-                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, !background)
-            })
-        } catch(_:Exception) { finish("دسترسی یا موتور تشخیص گفتار را بررسی کن", true) }
-    }
-    private fun words(b:Bundle?) = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty().trim()
-
-    private suspend fun play(bytes:ByteArray, token:Int):Boolean = runCatching {
-        val f = File.createTempFile("speech", ".wav",app.cacheDir)
-        file = f
-        withContext(Dispatchers.IO) { f.writeBytes(bytes) }
-        val p = MediaPlayer()
-        player = p
-        p.setDataSource(f.absolutePath)
-        p.setOnPreparedListener { if(token == generation && !locked()) it.start() else if(token==generation) finish("قفل") }
-        p.setOnCompletionListener { if(token == generation) finish("آماده") }
-        p.setOnErrorListener { _,_,_ -> if(token == generation) local(state.assistantText,token); true }
-        p.prepareAsync()
-        emit(state.copy(status="صدای Gemini"))
-        true
-    }.getOrElse { currentCoroutineContext().ensureActive(); false }
-
-    private fun local(text:String, token:Int) {
-        emit(state.copy(status="صدای گوشی"))
-        tts = TextToSpeech(app) { status -> scope.launch {
-            if(token != generation) return@launch
-            val engine = tts ?: return@launch
-            if(locked() || status != TextToSpeech.SUCCESS || engine.setLanguage(Locale("fa","IR")) < 0) {
-                finish("صدای فارسی گوشی آماده نیست"); return@launch
             }
-            engine.setOnUtteranceProgressListener(object: UtteranceProgressListener() {
-                override fun onStart(id:String?) {}
-                override fun onDone(id:String?) { scope.launch { if(token == generation) finish("آماده") } }
-                override fun onError(id:String?) { scope.launch { if(token == generation) finish("خطای پخش") } }
-            })
-            if(engine.speak(text.take(3900),TextToSpeech.QUEUE_FLUSH,null,"voice") == TextToSpeech.ERROR) finish("خطای پخش")
-        } }
-    }
-    private fun finish(status:String, fatal:Boolean=false) {
-        stop()
-        emit(state.copy(status=status))
-        onIdle(fatal)
-    }
-    fun stop() {
-        generation++
-        job?.cancel()
-        recognizer?.destroy(); recognizer=null
-        player?.release(); player=null
-        file?.delete(); file=null
-        tts?.stop(); tts?.shutdown(); tts=null
-        emit(state.copy(status="آماده",busy=false))
+            frames
+        } finally {
+            runCatching { mic.stop() }
+            mic.release()
+            onLevel(0f)
+        }
     }
 }
-
-internal fun matchesWake(text:String, phrase:String):Boolean =
-    phrase.isEmpty() || (text.startsWith(phrase,true) &&
-        (text.length == phrase.length || text[phrase.length] in " ،,؟"))

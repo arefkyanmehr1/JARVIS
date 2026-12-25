@@ -42,7 +42,7 @@ internal fun verifiedExcerpt(text: String, candidate: String): String? {
 }
 
 private val learning = Mutex()
-private fun JarvisApplication.learnPreference(text: String) {
+internal fun JarvisApplication.learnPreference(text: String) {
     val prefs = getSharedPreferences("voice",0)
     if (!prefs.getBoolean("learn",false) || text.length !in 5..1500) return
     applicationScope.launch {

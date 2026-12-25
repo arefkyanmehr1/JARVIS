@@ -80,7 +80,7 @@ class MainActivity : ComponentActivity() {
                 else -> false
             }
             JarvisTheme(darkTheme = isDark, iron = themeMode == "IRON") {
-                JarvisMainApp(viewModel = viewModel)
+                JarvisMainApp(viewModel = viewModel, openVoice = intent.getBooleanExtra("openVoice", false))
             }
         }
     }
@@ -88,12 +88,12 @@ class MainActivity : ComponentActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun JarvisMainApp(viewModel: JarvisViewModel) {
+fun JarvisMainApp(viewModel: JarvisViewModel, openVoice:Boolean = false) {
     val currentTab by viewModel.currentTab.collectAsState()
     val activeSubScreen by viewModel.activeSubScreen.collectAsState()
     val isAutoReplyOn by viewModel.isAutoReplyEnabled.collectAsState()
     val isOnline = viewModel.isNetworkAvailable()
-    var showVoiceAssistant by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var showVoiceAssistant by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(openVoice) }
 
     // Runtime permissions launcher (SMS, Phone State, Contacts & Notifications)
     val permissionsToRequest = mutableListOf(
