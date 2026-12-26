@@ -43,9 +43,15 @@ suspend fun JarvisApplication.converse(text: String, voice: Boolean = false): Ai
     } catch (e: CancellationException) { throw e }
       catch (e: Exception) { AiResult.Error("ارتباط با مدل برقرار نشد.", e.javaClass.simpleName) }
     currentCoroutineContext().ensureActive()
+    val last=recent.firstOrNull()
+    fun recentDuplicate(body:String)=last!=null && last.sender=="JARVIS" && last.content==body &&
+        System.currentTimeMillis()-last.timestamp<60000L
     when (result) {
-        is AiResult.Success -> { chatRepository.insertJarvisMessage(result.text); if(result.provider!="LOCAL" && !smsIntent(query)) learnPreference(text) }
-        is AiResult.Error -> chatRepository.insertJarvisMessage(result.message, true)
+        is AiResult.Success -> {
+            if(!recentDuplicate(result.text)) chatRepository.insertJarvisMessage(result.text)
+            if(result.provider!="LOCAL" && !smsIntent(query)) learnPreference(text)
+        }
+        is AiResult.Error -> if(!recentDuplicate(result.message)) chatRepository.insertJarvisMessage(result.message, true)
     }
     result
 }

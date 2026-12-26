@@ -54,7 +54,7 @@ class SmsImport(c:Context,p:WorkerParameters):CoroutineWorker(c,p) {
         val start=SystemClock.elapsedRealtime()
         try {
             val resolver=app.contentResolver
-            val labels=mutableMapOf<String,String>()
+            val labels=mutableMapOf<String,MutableSet<String>>()
             if(app.checkSelfPermission(Manifest.permission.READ_CONTACTS)!=PackageManager.PERMISSION_GRANTED) {
                 Imports.progress.value="برای تفکیک پیام‌ها با اسم مخاطب، مجوز مخاطبین را بده و دوباره بزن"
                 return@withContext ListenableWorker.Result.failure()
@@ -63,13 +63,15 @@ class SmsImport(c:Context,p:WorkerParameters):CoroutineWorker(c,p) {
                 while(it.moveToNext()) {
                     val n=it.getString(0) ?: continue
                     val name=it.getString(1) ?: n
+                    if(name.length<2) continue
                     val key=dial(n)
-                    labels[key]=name
+                    labels.getOrPut(key){LinkedHashSet()} += name
                     val digits=n.filter(Char::isDigit)
-                    if(digits.isNotEmpty() && digits!=key) labels[digits]=name
+                    if(digits.isNotEmpty() && digits!=key) labels.getOrPut(digits){LinkedHashSet()} += name
                 }
             }
             db.relabel(labels)
+            val primary=labels.mapValues { it.value.firstOrNull().orEmpty() }
             val batch=ArrayList<Row>(400)
             val before=db.count()
             var partial=false
@@ -82,7 +84,7 @@ class SmsImport(c:Context,p:WorkerParameters):CoroutineWorker(c,p) {
                     batch.add(Row(cursor.getLong(0),dial(cursor.getString(1) ?: "ناشناس"),
                         cursor.getString(2).orEmpty(),cursor.getLong(3),cursor.getInt(4)==2))
                     if(batch.size>=400) {
-                        db.append(batch,labels)
+                        db.append(batch,primary)
                         batch.clear()
                         val done=before+cursor.position+1
                         Imports.progress.value="دریافت $done از $total • ${done*100/total}٪"
@@ -90,13 +92,13 @@ class SmsImport(c:Context,p:WorkerParameters):CoroutineWorker(c,p) {
                     }
                 }
                 ensureActive()
-                db.append(batch,labels)
+                db.append(batch,primary)
             }
             if(partial) {Imports.queue(app,true);return@withContext ListenableWorker.Result.success()}
             if(db.pending() || db.count()!=before || !prefs.getBoolean("ready",false) || prefs.getLong("last",0L)!=db.lastId() ||
                 System.currentTimeMillis()-prefs.getLong("refresh",0L)>86400000L) {
                 Imports.progress.value="تفکیک مخاطب‌ها و تحلیل روزهای گفتگو…"
-                db.analyze(labels)
+                db.analyze(primary)
                 prefs.edit().putBoolean("ready",true).putLong("last",db.lastId()).putLong("refresh",System.currentTimeMillis()).apply()
             }
             val status="${db.count()} پیام • آرشیو به‌روز شد"

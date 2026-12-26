@@ -22,11 +22,18 @@ internal fun startDay(offset:Int=0):Long=Calendar.getInstance().apply {
     set(Calendar.HOUR_OF_DAY,0);set(Calendar.MINUTE,0);set(Calendar.SECOND,0);set(Calendar.MILLISECOND,0);add(Calendar.DATE,offset)
 }.timeInMillis
 
-internal class Index(c:Context,name:String="personal-sms.db"):SQLiteOpenHelper(c,name,null,2) {
+internal class Index(c:Context,name:String="personal-sms.db"):SQLiteOpenHelper(c,name,null,3) {
     init { setWriteAheadLoggingEnabled(true) }
-    override fun onUpgrade(db:SQLiteDatabase,old:Int,new:Int) {if(old<2) Topics.schema(db)}
+    override fun onUpgrade(db:SQLiteDatabase,old:Int,new:Int) {
+        if(old<2) Topics.schema(db)
+        if(old<3) {
+            db.execSQL("CREATE TABLE IF NOT EXISTS aliases(peer TEXT NOT NULL,alias TEXT NOT NULL,PRIMARY KEY(peer,alias))")
+            db.execSQL("INSERT OR IGNORE INTO aliases SELECT peer,alias FROM people")
+        }
+    }
     override fun onCreate(db:SQLiteDatabase) {
         db.execSQL("CREATE TABLE people(peer TEXT PRIMARY KEY,label TEXT NOT NULL,alias TEXT NOT NULL)")
+        db.execSQL("CREATE TABLE aliases(peer TEXT NOT NULL,alias TEXT NOT NULL,PRIMARY KEY(peer,alias))")
         db.execSQL("CREATE TABLE msg(id INTEGER PRIMARY KEY,peer TEXT NOT NULL,body TEXT NOT NULL,ts INTEGER NOT NULL,sent INTEGER NOT NULL)")
         db.execSQL("CREATE INDEX by_person ON msg(peer,ts DESC,id DESC)")
         db.execSQL("CREATE INDEX by_date ON msg(ts DESC,id DESC)")
@@ -43,7 +50,7 @@ internal class Index(c:Context,name:String="personal-sms.db"):SQLiteOpenHelper(c
         val db=writableDatabase
         db.beginTransactionNonExclusive()
         try {
-            for(t in listOf("msg","terms","days","people","dirty","insights")) db.execSQL("DELETE FROM $t")
+            for(t in listOf("msg","terms","days","people","aliases","dirty","insights")) db.execSQL("DELETE FROM $t")
             db.execSQL("UPDATE marker SET id=0")
             db.setTransactionSuccessful()
         } finally {db.endTransaction()}
@@ -54,10 +61,14 @@ internal class Index(c:Context,name:String="personal-sms.db"):SQLiteOpenHelper(c
         db.beginTransactionNonExclusive()
         try {
             db.compileStatement("INSERT OR REPLACE INTO people VALUES(?,?,?)").use { stmt ->
-                for(key in batch.map { it.peer }.toSet()) {
-                    val display=names[key] ?: key
-                    stmt.bindString(1,key);stmt.bindString(2,display);stmt.bindString(3,normalized(display))
-                    stmt.executeInsert()
+                db.compileStatement("INSERT OR IGNORE INTO aliases(peer,alias) VALUES(?,?)").use { alias ->
+                    for(key in batch.map { it.peer }.toSet()) {
+                        val display=names[key] ?: key
+                        val clean=normalized(display)
+                        stmt.bindString(1,key);stmt.bindString(2,display);stmt.bindString(3,clean)
+                        stmt.executeInsert()
+                        if(clean.length>=2) {alias.bindString(1,key);alias.bindString(2,clean);alias.executeInsert()}
+                    }
                 }
             }
             db.compileStatement("INSERT OR IGNORE INTO msg VALUES(?,?,?,?,?)").use { insert ->
@@ -74,14 +85,21 @@ internal class Index(c:Context,name:String="personal-sms.db"):SQLiteOpenHelper(c
             db.setTransactionSuccessful()
         } finally {db.endTransaction()}
     }
-    fun relabel(names:Map<String,String>) {
+    fun relabel(names:Map<String,String>)=relabel(names.mapValues { listOf(it.value) })
+    fun relabel(names:Map<String,Collection<String>>) {
         if(names.isEmpty()) return
         val db=writableDatabase
         db.beginTransactionNonExclusive()
         try {
             db.compileStatement("UPDATE people SET label=?,alias=? WHERE peer=?").use { stmt ->
-                names.forEach { (key,name) ->
-                    stmt.bindString(1,name);stmt.bindString(2,normalized(name));stmt.bindString(3,key);stmt.executeUpdateDelete()
+                db.compileStatement("INSERT OR IGNORE INTO aliases(peer,alias) VALUES(?,?)").use { ins ->
+                    names.forEach { (key,list) ->
+                        val clean=list.map(::normalized).filter {it.length>=2}.distinct()
+                        if(clean.isEmpty()) return@forEach
+                        val primary=clean.first()
+                        stmt.bindString(1,primary);stmt.bindString(2,primary);stmt.bindString(3,key);stmt.executeUpdateDelete()
+                        for(a in clean) {ins.bindString(1,key);ins.bindString(2,a);ins.executeInsert()}
+                    }
                 }
             }
             db.setTransactionSuccessful()
@@ -127,19 +145,19 @@ internal class Index(c:Context,name:String="personal-sms.db"):SQLiteOpenHelper(c
         if(name.isBlank()) return emptyList()
         val results=mutableListOf<String>()
         val alias=normalized(name)
-        readableDatabase.rawQuery("SELECT peer FROM people WHERE alias=? OR peer=? LIMIT 8",arrayOf(alias,dial(name))).use { c ->
+        readableDatabase.rawQuery("SELECT DISTINCT peer FROM aliases WHERE alias=? OR peer=? LIMIT 8",arrayOf(alias,dial(name))).use { c ->
             while(c.moveToNext()) results.add(c.getString(0))
         }
         if(results.isNotEmpty()) return results
         val tokens=Regex("[\\p{L}\\p{N}]+").findAll(alias).map {it.value}.filter {it.length>=2}.toList()
         if(tokens.isNotEmpty()) {
             val where=tokens.joinToString(" OR ") {"instr(alias,?)>0"}
-            readableDatabase.rawQuery("SELECT peer FROM people WHERE $where LIMIT 8",tokens.toTypedArray()).use { c ->
+            readableDatabase.rawQuery("SELECT DISTINCT peer FROM aliases WHERE $where LIMIT 8",tokens.toTypedArray()).use { c ->
                 while(c.moveToNext()) {val p=c.getString(0);if(p !in results) results.add(p)}
             }
         }
         val digits=dial(name).filter(Char::isDigit)
-        if(digits.length>=4) readableDatabase.rawQuery("SELECT peer FROM people WHERE instr(peer,?)>0 LIMIT 8",arrayOf(digits)).use { c ->
+        if(digits.length>=4) readableDatabase.rawQuery("SELECT DISTINCT peer FROM aliases WHERE instr(peer,?)>0 LIMIT 8",arrayOf(digits)).use { c ->
             while(c.moveToNext()) {val p=c.getString(0);if(p !in results) results.add(p)}
         }
         return results
@@ -147,11 +165,13 @@ internal class Index(c:Context,name:String="personal-sms.db"):SQLiteOpenHelper(c
     fun find(f:Filter,limit:Int):List<Hit> {
         val args=mutableListOf<String>()
         val tests=mutableListOf<String>()
-        if(f.person.isNotBlank() && readableDatabase.rawQuery("SELECT 1 FROM people WHERE peer=? LIMIT 1",arrayOf(dial(f.person))).use { it.moveToFirst() }) {
-            tests+="m.peer=?";args+=dial(f.person)
+        val peerKey=dial(f.person)
+        if(f.person.isNotBlank() && peerKey.filter(Char::isDigit).length>=4 &&
+            readableDatabase.rawQuery("SELECT 1 FROM people WHERE peer=? LIMIT 1",arrayOf(peerKey)).use { it.moveToFirst() }) {
+            tests+="m.peer=?";args+=peerKey
         } else if(f.person.isNotBlank()) {
-            tests+="m.peer IN (SELECT peer FROM people WHERE instr(alias,?)>0 OR instr(peer,?)>0)"
-            args+=normalized(f.person);args+=dial(f.person)
+            tests+="(m.peer IN (SELECT peer FROM aliases WHERE alias=? OR instr(alias,?)>0) OR instr(m.peer,?)>0)"
+            args+=normalized(f.person);args+=normalized(f.person);args+=peerKey
         }
         f.sent?.let {tests+=if(it)"m.sent=1" else "m.sent=0"}
         f.from?.let {tests+="ts>=?";args+=it.toString()}
@@ -184,21 +204,25 @@ internal class Index(c:Context,name:String="personal-sms.db"):SQLiteOpenHelper(c
     }
     fun resolve(text:String):String? {
         val q=" "+normalized(text).replace(Regex("[^\\p{L}\\p{N}]+")," ")+" "
-        readableDatabase.rawQuery("""SELECT alias FROM people WHERE length(alias)>=2 AND instr(?, ' '||alias||' ')>0
+        readableDatabase.rawQuery("""SELECT alias FROM aliases WHERE length(alias)>=2 AND instr(?, ' '||alias||' ')>0
             ORDER BY length(alias) DESC LIMIT 1""",arrayOf(q)).use { if(it.moveToFirst()) return it.getString(0) }
         val tokens=Regex("[\\p{L}\\p{N}]+").findAll(q).map {it.value}.filter {it.length>=3}.toSet()
         if(tokens.isEmpty()) return null
         var best:String?=null
         var score=0
-        readableDatabase.rawQuery("SELECT alias FROM people WHERE length(alias)>=2",null).use { c ->
+        var tie=false
+        readableDatabase.rawQuery("SELECT DISTINCT alias FROM aliases WHERE length(alias)>=3",null).use { c ->
             while(c.moveToNext()) {
                 val alias=c.getString(0)
-                val aTokens=Regex("[\\p{L}\\p{N}]+").findAll(alias).map {it.value}.toSet()
-                val match=aTokens.count { a -> tokens.any { t -> t==a || t.startsWith(a) || a.startsWith(t) } }
-                val s=match*100+alias.length
-                if(match>0 && s>score) {score=s;best=alias}
+                val aTokens=Regex("[\\p{L}\\p{N}]+").findAll(alias).map {it.value}.filter {it.length>=3}.toSet()
+                if(aTokens.isEmpty()) continue
+                val match=aTokens.count { it in tokens }
+                if(match==0) continue
+                val s=match*1000+alias.length
+                if(s>score) {score=s;best=alias;tie=false}
+                else if(s==score && alias!=best) tie=true
             }
         }
-        return best
+        return if(tie) null else best
     }
 }
