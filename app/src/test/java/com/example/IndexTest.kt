@@ -78,7 +78,7 @@ class IndexTest {
             assertEquals("سارا محمدی",db.resolve("آخرین پیام من و سارا چی بود؟"))
             assertEquals(listOf(phone),db.matchingPeople("سارا"))
             assertEquals("شماره علی 09125556677",db.find(Filter("سارا","شماره",null,null),10).single().body)
-            db.relabel(mapOf(phone to listOf("سارا","به جوهر وی چی ان")))
+            db.relabelAll(mapOf(phone to listOf("سارا","به جوهر وی چی ان")))
             assertEquals("سارا",db.resolve("احمق میگم آخرین پیام منو سارا"))
             assertEquals(listOf(phone),db.matchingPeople("سارا"))
             assertEquals(listOf(phone),db.matchingPeople("به جوهر وی چی ان"))
