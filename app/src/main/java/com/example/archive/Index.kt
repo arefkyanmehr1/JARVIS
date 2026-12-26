@@ -85,8 +85,8 @@ internal class Index(c:Context,name:String="personal-sms.db"):SQLiteOpenHelper(c
             db.setTransactionSuccessful()
         } finally {db.endTransaction()}
     }
-    fun relabel(names:Map<String,String>)=relabel(names.mapValues { listOf(it.value) })
-    fun relabel(names:Map<String,Collection<String>>) {
+    fun relabel(names:Map<String,String>)=relabelAll(names.mapValues { listOf(it.value) })
+    fun relabelAll(names:Map<String,Collection<String>>) {
         if(names.isEmpty()) return
         val db=writableDatabase
         db.beginTransactionNonExclusive()

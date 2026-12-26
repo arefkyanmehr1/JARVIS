@@ -70,7 +70,7 @@ class SmsImport(c:Context,p:WorkerParameters):CoroutineWorker(c,p) {
                     if(digits.isNotEmpty() && digits!=key) labels.getOrPut(digits){LinkedHashSet()} += name
                 }
             }
-            db.relabel(labels)
+            db.relabelAll(labels)
             val primary=labels.mapValues { it.value.firstOrNull().orEmpty() }
             val batch=ArrayList<Row>(400)
             val before=db.count()
