@@ -90,6 +90,7 @@ class ArchiveChatTest {
         Imports.prefs(app).edit().putBoolean("ready",true).commit()
         app.getSharedPreferences("voice",0).edit().putBoolean("searchSms",false).commit()
         val result=runBlocking { app.converse("برو تو چت ایوب، شماره علی رو که برام فرستاد پیدا کن") }
+        println("RECALL_RESULT=$result")
         assertTrue("got: $result",result is AiResult.Success)
         val success=result as AiResult.Success
         assertEquals("LOCAL",success.provider)
