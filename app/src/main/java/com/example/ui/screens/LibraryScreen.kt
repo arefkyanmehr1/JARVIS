@@ -39,7 +39,8 @@ internal fun ArchiveWelcome(content:@Composable ()->Unit) {
         show=false
     }
     val permissions=rememberLauncherForActivityResult(RequestMultiplePermissions()) {
-        denied=app.checkSelfPermission(Manifest.permission.READ_SMS)!=android.content.pm.PackageManager.PERMISSION_GRANTED
+        denied=app.checkSelfPermission(Manifest.permission.READ_SMS)!=android.content.pm.PackageManager.PERMISSION_GRANTED ||
+            app.checkSelfPermission(Manifest.permission.READ_CONTACTS)!=android.content.pm.PackageManager.PERMISSION_GRANTED
         if(!denied) {
             running=true
             Imports.start(app)
@@ -53,7 +54,7 @@ internal fun ArchiveWelcome(content:@Composable ()->Unit) {
                 Icon(Icons.Default.Sms,null,Modifier.padding(20.dp).size(38.dp))
             }
             Text("خواندن پیام‌ها",fontSize=30.sp,fontWeight=FontWeight.Black)
-            Text("همهٔ پیامک‌های ارسالی و دریافتی این گوشی را به تفکیک مخاطب و تاریخ در حافظهٔ جارویس ذخیره کن. دسترسی مخاطبان برای نمایش نام‌ها اختیاری است.")
+            Text("همهٔ پیامک‌های ارسالی و دریافتی این گوشی را به تفکیک اسم، شماره و تاریخ در حافظهٔ جارویس ذخیره کن. مجوز مخاطبین برای پیدا کردن گفتگوها با نام لازم است.")
             Card(shape=RoundedCornerShape(24.dp)) {
                 Column(Modifier.fillMaxWidth().padding(18.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
                     Text(if(ready) "حافظه آماده است" else "تحلیل روی همین گوشی",fontWeight=FontWeight.Bold)
@@ -70,7 +71,7 @@ internal fun ArchiveWelcome(content:@Composable ()->Unit) {
             }
             Text("با شروع تحلیل روشن می‌شود. هنگام پرسش حداکثر ۶۴ پیام مرتبط به مدل می‌رود؛ اگر خاموشش کنی، جست‌وجو فقط روی گوشی انجام می‌شود و هیچ پیامی به مدل فرستاده نمی‌شود.",style=MaterialTheme.typography.bodySmall)
             if(denied) {
-                Text("مجوز خواندن پیامک داده نشد. دوباره تلاش کن یا از تنظیمات گوشی مجوز بده.",color=MaterialTheme.colorScheme.error)
+                Text("مجوز خواندن پیامک و مخاطبین داده نشد. بدون نام مخاطبین، پرسش با اسم کار نمیکند؛ دوباره تلاش کن یا از تنظیمات گوشی مجوز بده.",color=MaterialTheme.colorScheme.error)
                 TextButton({app.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                     android.net.Uri.parse("package:"+app.packageName)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))}) {Text("تنظیمات مجوزها")}
             }
@@ -101,10 +102,10 @@ internal fun LocalThreads(app:JarvisApplication) {
     var error by remember {mutableStateOf("")}
     val scope=rememberCoroutineScope()
     val ask=rememberLauncherForActivityResult(RequestMultiplePermissions()) { grants ->
-        if(grants[Manifest.permission.READ_SMS]==true) {
+        if(grants[Manifest.permission.READ_SMS]==true && grants[Manifest.permission.READ_CONTACTS]==true) {
             Imports.start(app)
             com.example.service.JarvisBackgroundService.start(app);enabled=true
-        } else error="مجوز خواندن پیامک لازم است"
+        } else error="مجوز خواندن پیامک و مخاطبین هر دو لازم است تا با اسم و شماره جست‌وجو شود"
     }
     LaunchedEffect(revision,query,limit) {
         delay(150)

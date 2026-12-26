@@ -55,14 +55,21 @@ class SmsImport(c:Context,p:WorkerParameters):CoroutineWorker(c,p) {
         try {
             val resolver=app.contentResolver
             val labels=mutableMapOf<String,String>()
-            if(app.checkSelfPermission(Manifest.permission.READ_CONTACTS)==PackageManager.PERMISSION_GRANTED) {
-                resolver.query(Phone.CONTENT_URI,arrayOf(Phone.NUMBER,Phone.DISPLAY_NAME),null,null,null)?.use {
-                    while(it.moveToNext()) {
-                        val n=it.getString(0) ?: continue
-                        labels[dial(n)]=it.getString(1) ?: n
-                    }
+            if(app.checkSelfPermission(Manifest.permission.READ_CONTACTS)!=PackageManager.PERMISSION_GRANTED) {
+                Imports.progress.value="برای تفکیک پیام‌ها با اسم مخاطب، مجوز مخاطبین را بده و دوباره بزن"
+                return@withContext ListenableWorker.Result.failure()
+            }
+            resolver.query(Phone.CONTENT_URI,arrayOf(Phone.NUMBER,Phone.DISPLAY_NAME),null,null,null)?.use {
+                while(it.moveToNext()) {
+                    val n=it.getString(0) ?: continue
+                    val name=it.getString(1) ?: n
+                    val key=dial(n)
+                    labels[key]=name
+                    val digits=n.filter(Char::isDigit)
+                    if(digits.isNotEmpty() && digits!=key) labels[digits]=name
                 }
             }
+            db.relabel(labels)
             val batch=ArrayList<Row>(400)
             val before=db.count()
             var partial=false

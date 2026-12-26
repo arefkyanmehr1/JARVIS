@@ -34,5 +34,7 @@ internal suspend fun JarvisApplication.archiveStatus():String=withContext(Dispat
             (if(!Imports.enabled(this@archiveStatus)) " همگام‌سازی متوقف است." else "")
     }
     val online=getSharedPreferences("voice",0).getBoolean("searchSms",false)
-    state+"\n"+if(online)"دسترسی هوش مصنوعی به آرشیو محلی در چت و Live 1 روشن است." else "دسترسی هوش مصنوعی به آرشیو خاموش است؛ پاسخ‌ها فقط از حافظهٔ محلی می‌آیند."
+    val contacts=if(checkSelfPermission(Manifest.permission.READ_CONTACTS)!=PackageManager.PERMISSION_GRANTED)
+        "\nبرای پرسش با نام مخاطب، مجوز مخاطبین را در بخش پیامک فعال کن." else ""
+    state+contacts+"\n"+if(online)"دسترسی هوش مصنوعی به آرشیو محلی در چت و Live 1 روشن است." else "دسترسی هوش مصنوعی به آرشیو خاموش است؛ پاسخ‌ها فقط از حافظهٔ محلی می‌آیند."
 }

@@ -31,13 +31,14 @@ private val tabs=listOf("جارویس" to Icons.Default.GraphicEq,"گفتگو" t
     "پیامک" to Icons.Default.Sms,"تماس" to Icons.Default.Call,"تنظیمات" to Icons.Default.Tune)
 
 @Composable
-fun Shell(vm:JarvisViewModel,openAgenda:Boolean=false,request:()->Unit) {
+fun Shell(vm:JarvisViewModel,openAgenda:Boolean=false,openVoice:Boolean=false,request:()->Unit) {
     val app=LocalContext.current.applicationContext as JarvisApplication
     val tones=MaterialTheme.colorScheme
     val sub by vm.activeSubScreen.collectAsState()
     val audio by WakeService.state.collectAsState()
     var page by rememberSaveable {mutableIntStateOf(0)}
     var detail by rememberSaveable {mutableStateOf(if(openAgenda)"یادآورها" else "")}
+    LaunchedEffect(openVoice) { if(openVoice) { page=0; detail="" } }
     val stateHolder=rememberSaveableStateHolder()
     fun back() {
         when {

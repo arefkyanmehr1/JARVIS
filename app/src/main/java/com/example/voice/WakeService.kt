@@ -169,6 +169,11 @@ class WakeService: Service() {
             }
             ensureActive()
             if(locked && !prefs.getBoolean("locked",false)) continue
+            runCatching {
+                startActivity(Intent(this,MainActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                    .putExtra("openVoice",true))
+            }
             try { converse(true) }
             catch(e:VoiceFault) { show(e.reason,"error");chime(true);delay(3500) }
             catch(_:TimeoutCancellationException) { show("پاسخ صوتی قطع شد","error");chime(true);delay(2000) }

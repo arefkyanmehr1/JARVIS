@@ -67,4 +67,26 @@ class IndexTest {
             assertEquals(2,db.matchingPeople("سار").size)
         } finally {db.close();app.deleteDatabase("fixture.db")}
     }
+    @Test fun relabelFuzzyNamesAndDateRanges() {
+        val app=ApplicationProvider.getApplicationContext<JarvisApplication>()
+        val db=Index(app,"names.db")
+        try {
+            val phone="09120000001"
+            db.append(listOf(Row(1,phone,"شماره علی 09125556677",1000,false)),emptyMap())
+            assertNull(db.resolve("آخرین پیام من و سارا چی بود؟"))
+            db.relabel(mapOf(phone to "سارا محمدی"))
+            assertEquals("سارا محمدی",db.resolve("آخرین پیام من و سارا چی بود؟"))
+            assertEquals(listOf(phone),db.matchingPeople("سارا"))
+            assertEquals("شماره علی 09125556677",db.find(Filter("سارا","شماره",null,null),10).single().body)
+            val twoMonths=dateRange("دو ماه پیش من و سارا درمورد چی حرف زدیم")
+            assertNotNull(twoMonths)
+            assertTrue(twoMonths!!.second-twoMonths.first>50L*86400000)
+            val persian=dateRange("سال گذشته تیر تا ماه بعدش من و سارا")
+            assertNotNull(persian)
+            assertTrue(persian!!.second>persian.first)
+            val yesterday=dateRange("دیروز مکالمه من و سارا چی بود؟")
+            assertNotNull(yesterday)
+            assertEquals(startDay(),yesterday!!.second)
+        } finally {db.close();app.deleteDatabase("names.db")}
+    }
 }

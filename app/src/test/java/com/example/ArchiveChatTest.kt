@@ -77,4 +77,20 @@ class ArchiveChatTest {
         shadowOf(app).denyPermissions(Manifest.permission.READ_SMS)
         assertTrue(ask("دیروز مکالمه من و سارا درمورد چی بود؟").contains("مجوز"))
     }
+    @Test fun crossConversationNumberSearchWorksLocally() {
+        val app=ApplicationProvider.getApplicationContext<JarvisApplication>()
+        shadowOf(app).grantPermissions(Manifest.permission.READ_SMS,Manifest.permission.READ_CONTACTS)
+        val now=System.currentTimeMillis()
+        val names=mapOf("09120000002" to "ایوب","09120000001" to "سارا")
+        app.index.append(listOf(
+            Row(21,"09120000002","شماره علی رو برات فرستادم 09125556677",now-60000,false),
+            Row(22,"09120000001","قرار فردا",now-30000,true)
+        ),names)
+        app.index.analyze(names)
+        Imports.prefs(app).edit().putBoolean("ready",true).commit()
+        app.getSharedPreferences("voice",0).edit().putBoolean("searchSms",false).commit()
+        val result=runBlocking { app.converse("برو تو چت ایوب، شماره علی رو که برام فرستاد پیدا کن") } as AiResult.Success
+        assertEquals("LOCAL",result.provider)
+        assertTrue(result.text.contains("09125556677"))
+    }
 }

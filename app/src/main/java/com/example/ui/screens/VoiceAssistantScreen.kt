@@ -105,9 +105,10 @@ fun VoiceAssistantScreen(vm:com.example.ui.JarvisViewModel,agenda:()->Unit) {
     var speaker by remember {mutableStateOf(prefs.getString("speaker","Puck") ?: "Puck")}
     var simultaneous by remember {mutableStateOf(false)}
     var sms by remember(archiveRevision, archiveStatus) {mutableStateOf(prefs.getBoolean("searchSms",false))}
+    val autoReply by vm.isAutoReplyEnabled.collectAsState()
     val keys by vm.allApiKeys.collectAsState()
     val allowSearch=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        sms=it[Manifest.permission.READ_SMS]==true
+        sms=it[Manifest.permission.READ_SMS]==true && it[Manifest.permission.READ_CONTACTS]==true
         prefs.edit().putBoolean("searchSms",sms).apply()
     }
     val colors=MaterialTheme.colorScheme
@@ -199,5 +200,10 @@ fun VoiceAssistantScreen(vm:com.example.ui.JarvisViewModel,agenda:()->Unit) {
                     },enabled=!busy)
                 }
                 Text("فقط با قفل باز، اگر دربارهٔ مکالمه یا پیامکی سؤال کنی، حداکثر ۶۴ نتیجهٔ مرتبط به مدل ارسال می‌شود. برای فرستادن پیام باید خودت تأیید کنی.",fontSize=12.sp,color=pale)
+                Row(verticalAlignment=Alignment.CenterVertically) {
+                    Text("پاسخ خودکار به پیامک‌ها",Modifier.weight(1f),color=colors.onSurface,fontWeight=FontWeight.Bold)
+                    Switch(autoReply,{vm.setAutoReplyEnabled(it)},enabled=!busy)
+                }
+                Text("با خاموش کردن، جارویس پیامک‌های ورودی را ذخیره و تحلیل می‌کند ولی برای هیچ‌کس پیامک پاسخ نمی‌فرستد.",fontSize=12.sp,color=pale)
     }
 }

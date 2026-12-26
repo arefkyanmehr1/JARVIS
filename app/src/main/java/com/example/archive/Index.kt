@@ -74,11 +74,11 @@ internal class Index(c:Context,name:String="personal-sms.db"):SQLiteOpenHelper(c
             db.setTransactionSuccessful()
         } finally {db.endTransaction()}
     }
-    fun analyze(names:Map<String,String>) {
+    fun relabel(names:Map<String,String>) {
+        if(names.isEmpty()) return
         val db=writableDatabase
         db.beginTransactionNonExclusive()
         try {
-            Topics.update(db)
             db.compileStatement("UPDATE people SET label=?,alias=? WHERE peer=?").use { stmt ->
                 names.forEach { (key,name) ->
                     stmt.bindString(1,name);stmt.bindString(2,normalized(name));stmt.bindString(3,key);stmt.executeUpdateDelete()
@@ -86,6 +86,33 @@ internal class Index(c:Context,name:String="personal-sms.db"):SQLiteOpenHelper(c
             }
             db.setTransactionSuccessful()
         } finally {db.endTransaction()}
+    }
+    fun analyze(names:Map<String,String>) {
+        val db=writableDatabase
+        db.beginTransactionNonExclusive()
+        try {
+            Topics.update(db)
+            db.setTransactionSuccessful()
+        } finally {db.endTransaction()}
+        relabel(names)
+    }
+    fun hints(peers:Collection<String>,from:Long?,until:Long?):String {
+        if(peers.isEmpty()) return ""
+        val marks=peers.joinToString(","){"?"}
+        val args=ArrayList<String>(peers)
+        var sql="SELECT d.day,d.total,i.hints FROM days d LEFT JOIN insights i ON i.peer=d.peer WHERE d.peer IN ($marks)"
+        val fmt=SimpleDateFormat("yyyyMMdd",Locale.US)
+        if(from!=null) {sql+=" AND d.day>=?";args+=fmt.format(Date(from))}
+        if(until!=null) {sql+=" AND d.day<=?";args+=fmt.format(Date(until-1))}
+        sql+=" ORDER BY d.day DESC LIMIT 60"
+        return readableDatabase.rawQuery(sql,args.toTypedArray()).use { c ->
+            val out=StringBuilder()
+            while(c.moveToNext()) {
+                val hints=c.getString(2).orEmpty().ifBlank {"-" }
+                out.append(c.getString(1)).append(" (").append(c.getInt(2)).append(" پیام): ").append(hints).appendLine()
+            }
+            out.toString()
+        }
     }
     fun peers(q:String="",limit:Int=80):List<Peer> {
         val result=mutableListOf<Peer>()
@@ -100,11 +127,20 @@ internal class Index(c:Context,name:String="personal-sms.db"):SQLiteOpenHelper(c
         if(name.isBlank()) return emptyList()
         val results=mutableListOf<String>()
         val alias=normalized(name)
-        readableDatabase.rawQuery("SELECT peer FROM people WHERE alias=? OR peer=? LIMIT 2",arrayOf(alias,dial(name))).use { c ->
+        readableDatabase.rawQuery("SELECT peer FROM people WHERE alias=? OR peer=? LIMIT 8",arrayOf(alias,dial(name))).use { c ->
             while(c.moveToNext()) results.add(c.getString(0))
         }
-        if(results.isEmpty()) readableDatabase.rawQuery("SELECT peer FROM people WHERE instr(alias,?)>0 OR instr(peer,?)>0 LIMIT 2",arrayOf(alias,dial(name))).use { c ->
-            while(c.moveToNext()) results.add(c.getString(0))
+        if(results.isNotEmpty()) return results
+        val tokens=Regex("[\\p{L}\\p{N}]+").findAll(alias).map {it.value}.filter {it.length>=2}.toList()
+        if(tokens.isNotEmpty()) {
+            val where=tokens.joinToString(" OR ") {"instr(alias,?)>0"}
+            readableDatabase.rawQuery("SELECT peer FROM people WHERE $where LIMIT 8",tokens.toTypedArray()).use { c ->
+                while(c.moveToNext()) {val p=c.getString(0);if(p !in results) results.add(p)}
+            }
+        }
+        val digits=dial(name).filter(Char::isDigit)
+        if(digits.length>=4) readableDatabase.rawQuery("SELECT peer FROM people WHERE instr(peer,?)>0 LIMIT 8",arrayOf(digits)).use { c ->
+            while(c.moveToNext()) {val p=c.getString(0);if(p !in results) results.add(p)}
         }
         return results
     }
@@ -149,6 +185,20 @@ internal class Index(c:Context,name:String="personal-sms.db"):SQLiteOpenHelper(c
     fun resolve(text:String):String? {
         val q=" "+normalized(text).replace(Regex("[^\\p{L}\\p{N}]+")," ")+" "
         readableDatabase.rawQuery("""SELECT alias FROM people WHERE length(alias)>=2 AND instr(?, ' '||alias||' ')>0
-            ORDER BY length(alias) DESC LIMIT 1""",arrayOf(q)).use { return if(it.moveToFirst())it.getString(0) else null }
+            ORDER BY length(alias) DESC LIMIT 1""",arrayOf(q)).use { if(it.moveToFirst()) return it.getString(0) }
+        val tokens=Regex("[\\p{L}\\p{N}]+").findAll(q).map {it.value}.filter {it.length>=3}.toSet()
+        if(tokens.isEmpty()) return null
+        var best:String?=null
+        var score=0
+        readableDatabase.rawQuery("SELECT alias FROM people WHERE length(alias)>=2",null).use { c ->
+            while(c.moveToNext()) {
+                val alias=c.getString(0)
+                val aTokens=Regex("[\\p{L}\\p{N}]+").findAll(alias).map {it.value}.toSet()
+                val match=aTokens.count { a -> tokens.any { t -> t==a || t.startsWith(a) || a.startsWith(t) } }
+                val s=match*100+alias.length
+                if(match>0 && s>score) {score=s;best=alias}
+            }
+        }
+        return best
     }
 }
