@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import android.content.SharedPreferences
 import android.Manifest
 import androidx.activity.compose.*
 import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
@@ -21,6 +22,20 @@ import kotlinx.coroutines.*
 import java.util.Date
 
 @Composable
+internal fun onlineSmsEnabled(prefs: SharedPreferences): State<Boolean> {
+    val value=remember(prefs) { mutableStateOf(prefs.getBoolean("searchSms",false)) }
+    DisposableEffect(prefs) {
+        val listener=SharedPreferences.OnSharedPreferenceChangeListener { settings,key ->
+            if(key=="searchSms" || key==null) value.value=settings.getBoolean("searchSms",false)
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        value.value=prefs.getBoolean("searchSms",false)
+        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+    return value
+}
+
+@Composable
 internal fun ArchiveWelcome(content:@Composable ()->Unit) {
     val app=LocalContext.current.applicationContext as JarvisApplication
     val prefs=remember { Imports.prefs(app) }
@@ -29,7 +44,7 @@ internal fun ArchiveWelcome(content:@Composable ()->Unit) {
     if(!show) { content();return }
     val status by Imports.progress.collectAsState()
     val revision by Imports.revision.collectAsState()
-    var ai by androidx.compose.runtime.saveable.rememberSaveable {mutableStateOf(voice.getBoolean("searchSms",false))}
+    val ai by onlineSmsEnabled(voice)
     var denied by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var running by remember { mutableStateOf(Imports.enabled(app)) }
     val ready=remember(revision,status,running){prefs.getBoolean("ready",false)}
@@ -53,7 +68,7 @@ internal fun ArchiveWelcome(content:@Composable ()->Unit) {
                 Icon(Icons.Default.Sms,null,Modifier.padding(20.dp).size(38.dp))
             }
             Text("خواندن پیام‌ها",fontSize=30.sp,fontWeight=FontWeight.Black)
-            Text("همهٔ پیامک‌های ارسالی و دریافتی این گوشی را به تفکیک اسم، شماره و تاریخ در حافظهٔ جارویس ذخیره کن. مجوز مخاطبین برای پیدا کردن گفتگوها با نام لازم است.")
+            Text("همهٔ پیامک‌های ارسالی و دریافتی این گوشی را به تفکیک اسم، شماره و تاریخ در حافظهٔ جارویس ذخیره کن. با مجوز مخاطبین، نام ذخیره‌شده هم کنار شماره می‌آید.")
             Card(shape=RoundedCornerShape(24.dp)) {
                 Column(Modifier.fillMaxWidth().padding(18.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
                     Text(if(ready) "حافظه آماده است" else "تحلیل روی همین گوشی",fontWeight=FontWeight.Bold)
@@ -65,8 +80,8 @@ internal fun ArchiveWelcome(content:@Composable ()->Unit) {
             }
             Text("فقط SMS، بدون چت پیام‌رسان‌ها. حذف پیامک از گوشی نسخهٔ ذخیره‌شده را پاک نمی‌کند. حذف آرشیو از بخش پیامک ممکن است.",style=MaterialTheme.typography.bodySmall)
             Row(verticalAlignment=Alignment.CenterVertically) {
-                Text("دسترسی هوش مصنوعی به آرشیو (چت و Live 1)",Modifier.weight(1f),fontWeight=FontWeight.Bold)
-                Switch(ai,{ai=it;voice.edit().putBoolean("searchSms",it).apply()})
+                Text("تحلیل آنلاین پیامک در چت و Live 1",Modifier.weight(1f),fontWeight=FontWeight.Bold)
+                Switch(ai,{voice.edit().putBoolean("searchSms",it).apply()})
             }
             Text("فعال‌سازی اختیاری است. هنگام پرسش حداکثر ۶۴ پیام مرتبط به مدل می‌رود؛ اگر خاموشش کنی، جست‌وجو فقط روی گوشی انجام می‌شود و هیچ پیامی به مدل فرستاده نمی‌شود.",style=MaterialTheme.typography.bodySmall)
             if(denied) {
@@ -92,7 +107,7 @@ internal fun LocalThreads(app:JarvisApplication) {
     val status by Imports.progress.collectAsState()
     val revision by Imports.revision.collectAsState()
     var enabled by remember {mutableStateOf(Imports.enabled(app))}
-    var ai by remember {mutableStateOf(voice.getBoolean("searchSms",false))}
+    val ai by onlineSmsEnabled(voice)
     var proposals by remember { mutableStateOf(emptyList<Suggestion>()) }
     var review by remember { mutableStateOf(false) }
     var health by remember {mutableStateOf("")}
@@ -168,10 +183,10 @@ internal fun LocalThreads(app:JarvisApplication) {
                         Text("تحلیل و دریافت تمام پیامک‌ها")
                     }
                     Row(verticalAlignment=Alignment.CenterVertically) {
-                        Text("دسترسی هوش مصنوعی به آرشیو (چت و Live 1)",Modifier.weight(1f),fontWeight=FontWeight.Bold)
-                        Switch(ai,{ai=it;voice.edit().putBoolean("searchSms",it).apply()})
+                        Text("تحلیل آنلاین پیامک در چت و Live 1",Modifier.weight(1f),fontWeight=FontWeight.Bold)
+                        Switch(ai,{voice.edit().putBoolean("searchSms",it).apply()})
                     }
-                    Text("با فعال‌سازی، هنگام سؤال حداکثر ۶۴ نتیجه به مدل فرستاده می‌شود؛ بدون آن هم جست‌وجوی محلی کار می‌کند.",style=MaterialTheme.typography.bodySmall)
+                    Text("جست‌وجوی چت روی گوشی انجام می‌شود. با روشن کردن تحلیل آنلاین، تا ۶۴ پیام مرتبط برای مدل فرستاده می‌شود.",style=MaterialTheme.typography.bodySmall)
                     Row {
                         if(enabled) TextButton({Imports.pause(app);enabled=false}){Text("توقف همگام‌سازی")}
                         TextButton({remove=true}){Text("حذف آرشیو")}
@@ -196,7 +211,7 @@ internal fun LocalThreads(app:JarvisApplication) {
                         Text("ارسال ${peer.sent}    دریافت ${peer.count-peer.sent}",style=MaterialTheme.typography.labelMedium)
                         Text("${peer.count} پیام • ${peer.days} روز",color=colors.onSurfaceVariant,style=MaterialTheme.typography.bodySmall)
                     }
-                    Text(java.text.DateFormat.getDateInstance(java.text.DateFormat.SHORT).format(Date(peer.last)),style=MaterialTheme.typography.labelMedium)
+                    Text(solarFormat().format(Date(peer.last)).substringBefore(" "),style=MaterialTheme.typography.labelMedium)
                 }
             }
         }
@@ -205,7 +220,7 @@ internal fun LocalThreads(app:JarvisApplication) {
     if(remove) AlertDialog(onDismissRequest={remove=false},title={Text("آرشیو جست‌وجو حذف شود؟")},
         text={Text("پیام‌های اصلی، تاریخچهٔ پاسخ خودکار و گفتگوهای قبلی دستیار باقی می‌مانند.")},
         confirmButton={TextButton({
-            remove=false;enabled=false;ai=false;Imports.pause(app)
+            remove=false;enabled=false;Imports.pause(app)
             voice.edit().putBoolean("searchSms",false).apply()
             scope.launch {
                 withContext(Dispatchers.IO) {

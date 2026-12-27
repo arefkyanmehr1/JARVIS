@@ -23,6 +23,7 @@ internal fun startDay(offset:Int=0):Long=Calendar.getInstance().apply {
 }.timeInMillis
 
 internal class Index(c:Context,name:String="personal-sms.db"):SQLiteOpenHelper(c,name,null,4) {
+    val contactDialog = ContactDialog(c.getSharedPreferences("$name-dialog", Context.MODE_PRIVATE))
     @Volatile var page:SearchPage?=null
     init { setWriteAheadLoggingEnabled(true) }
     override fun onUpgrade(db:SQLiteDatabase,old:Int,new:Int) {
@@ -51,6 +52,7 @@ internal class Index(c:Context,name:String="personal-sms.db"):SQLiteOpenHelper(c
     fun count()=readableDatabase.compileStatement("SELECT count(*) FROM msg").use { it.simpleQueryForLong() }
     fun clear() {
         page=null
+        contactDialog.set(null)
         val db=writableDatabase
         db.beginTransactionNonExclusive()
         try {
@@ -113,8 +115,9 @@ internal class Index(c:Context,name:String="personal-sms.db"):SQLiteOpenHelper(c
                     names.forEach { (key,list) ->
                         val clean=list.map(::normalized).filter {it.length>=2}.distinct()
                         if(clean.isEmpty()) return@forEach
-                        val primary=clean.first()
-                        stmt.bindString(1,primary);stmt.bindString(2,primary);stmt.bindString(3,key);stmt.executeUpdateDelete()
+                        val primary=list.first { normalized(it)==clean.first() }
+                        stmt.bindString(1,primary);stmt.bindString(2,clean.first());stmt.bindString(3,key)
+                        if(stmt.executeUpdateDelete()==0) return@forEach
                         for(a in clean) {ins.bindString(1,key);ins.bindString(2,a);ins.executeInsert()}
                     }
                 }
@@ -158,32 +161,14 @@ internal class Index(c:Context,name:String="personal-sms.db"):SQLiteOpenHelper(c
         }
         return result
     }
-    fun matchingPeople(name:String):List<String> {
-        if(name.isBlank()) return emptyList()
-        val results=mutableListOf<String>()
-        val alias=normalized(name)
-        readableDatabase.rawQuery("SELECT DISTINCT peer FROM aliases WHERE alias=? OR peer=? LIMIT 8",arrayOf(alias,dial(name))).use { c ->
-            while(c.moveToNext()) results.add(c.getString(0))
-        }
-        if(results.isNotEmpty()) return results
-        val tokens=Regex("[\\p{L}\\p{N}]+").findAll(alias).map {it.value}.filter {it.length>=2}.toList()
-        if(tokens.isNotEmpty()) {
-            val where=tokens.joinToString(" OR ") {"instr(alias,?)>0"}
-            readableDatabase.rawQuery("SELECT DISTINCT peer FROM aliases WHERE $where LIMIT 8",tokens.toTypedArray()).use { c ->
-                while(c.moveToNext()) {val p=c.getString(0);if(p !in results) results.add(p)}
-            }
-        }
-        val digits=dial(name).filter(Char::isDigit)
-        if(digits.length>=4) readableDatabase.rawQuery("SELECT DISTINCT peer FROM aliases WHERE instr(peer,?)>0 LIMIT 8",arrayOf(digits)).use { c ->
-            while(c.moveToNext()) {val p=c.getString(0);if(p !in results) results.add(p)}
-        }
-        return results
-    }
+    fun matchingPeople(name: String): List<String> =
+        directory().matchContacts(name, selecting=true, allowPrefix=true).map { it.contact.peer }
+
     private fun conditions(f:Filter):Pair<String,List<String>> {
         val args=mutableListOf<String>()
         val tests=mutableListOf<String>()
         val peerKey=dial(f.person)
-        if(f.person.isNotBlank() && peerKey.filter(Char::isDigit).length>=4 &&
+        if(f.person.isNotBlank() &&
             readableDatabase.rawQuery("SELECT 1 FROM people WHERE peer=? LIMIT 1",arrayOf(peerKey)).use { it.moveToFirst() }) {
             tests+="m.peer=?";args+=peerKey
         } else if(f.person.isNotBlank()) {
@@ -227,6 +212,26 @@ internal class Index(c:Context,name:String="personal-sms.db"):SQLiteOpenHelper(c
                 (if(k<10000) k.toString() else (k/100).toString()+"/"+(k%100))+" • "+v.describe()
             }
     }
+    fun latestSession(filter: Filter): Filter? {
+        val anchor = find(filter.copy(last=false),1).firstOrNull()?.timestamp ?: return null
+        val (where, args) = conditions(filter.copy(word="",sent=null,last=false))
+        val and = if (where.isEmpty()) " WHERE " else "$where AND "
+        fun edge(older: Boolean): Long {
+            val clause = if (older) "ts<=? ORDER BY ts DESC" else "ts>=? ORDER BY ts"
+            var previous = anchor
+            readableDatabase.rawQuery("SELECT ts FROM msg m"+and+clause,(args+anchor.toString()).toTypedArray()).use { rows ->
+                while (rows.moveToNext()) {
+                    val time = rows.getLong(0)
+                    if (kotlin.math.abs(time-previous) > 6 * 3_600_000L) break
+                    previous = time
+                }
+            }
+            return previous
+        }
+        // Freeze both edges so later pages stay inside this conversation.
+        return filter.copy(from=edge(true),until=edge(false)+1,last=false)
+    }
+
     fun timeline(f:Filter):List<Pair<String,Int>> {
         val (where,args)=conditions(f)
         val out=mutableListOf<Pair<String,Int>>()
@@ -249,32 +254,10 @@ internal class Index(c:Context,name:String="personal-sms.db"):SQLiteOpenHelper(c
                 val label=c.getString(2)
                 val peer=c.getString(1)
                 val who=if(label==peer) peer else "$label · $peer"
-                hits.add(Hit(c.getLong(0),(if(c.getInt(5)==1)"به " else "از ")+who,fmt.format(Date(ts)),c.getString(3)))
+                hits.add(Hit(c.getLong(0),(if(c.getInt(5)==1)"به " else "از ")+who,fmt.format(Date(ts)),c.getString(3),ts))
             }
         }
         return hits
     }
-    fun resolve(text:String):String? {
-        val q=" "+normalized(text).replace(Regex("[^\\p{L}\\p{N}]+")," ")+" "
-        readableDatabase.rawQuery("""SELECT alias FROM aliases WHERE length(alias)>=2 AND instr(?, ' '||alias||' ')>0
-            ORDER BY length(alias) DESC LIMIT 1""",arrayOf(q)).use { if(it.moveToFirst()) return it.getString(0) }
-        val tokens=Regex("[\\p{L}\\p{N}]+").findAll(q).map {it.value}.filter {it.length>=3}.toSet()
-        if(tokens.isEmpty()) return null
-        var best:String?=null
-        var score=0
-        var tie=false
-        readableDatabase.rawQuery("SELECT DISTINCT alias FROM aliases WHERE length(alias)>=3",null).use { c ->
-            while(c.moveToNext()) {
-                val alias=c.getString(0)
-                val aTokens=Regex("[\\p{L}\\p{N}]+").findAll(alias).map {it.value}.filter {it.length>=3}.toSet()
-                if(aTokens.isEmpty()) continue
-                val match=aTokens.count { it in tokens }
-                if(match==0) continue
-                val s=match*1000
-                if(s>score) {score=s;best=alias;tie=false}
-                else if(s==score && alias!=best) tie=true
-            }
-        }
-        return if(tie) null else best
-    }
+    fun resolve(text: String): String? = directory().mentionedIn(text).singleOrNull()?.matchedAlias
 }

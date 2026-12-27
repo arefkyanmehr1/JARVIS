@@ -62,11 +62,8 @@ class SmsImport(c:Context,p:WorkerParameters):CoroutineWorker(c,p) {
                     if(name.length<2) continue
                     val key=dial(n)
                     labels.getOrPut(key){LinkedHashSet()} += name
-                    val digits=n.filter(Char::isDigit)
-                    if(digits.isNotEmpty() && digits!=key) labels.getOrPut(digits){LinkedHashSet()} += name
                 }
             }
-            db.relabelAll(labels)
             val primary=labels.mapValues { it.value.firstOrNull().orEmpty() }
             val batch=ArrayList<Row>(400)
             val before=db.count()
@@ -94,6 +91,7 @@ class SmsImport(c:Context,p:WorkerParameters):CoroutineWorker(c,p) {
                 db.append(batch,primary,scan>=0)
             }
             if(partial) {Imports.queue(app,true);return@withContext ListenableWorker.Result.success()}
+            db.relabelAll(labels)
             if(db.pending() || db.count()!=before || !prefs.getBoolean("ready",false) || prefs.getLong("last",0L)!=db.lastId() ||
                 System.currentTimeMillis()-prefs.getLong("refresh",0L)>86400000L) {
                 Imports.progress.value="تفکیک مخاطب‌ها و تحلیل روزهای گفتگو…"

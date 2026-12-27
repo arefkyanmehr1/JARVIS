@@ -104,12 +104,11 @@ fun VoiceAssistantScreen(vm:com.example.ui.JarvisViewModel,agenda:()->Unit) {
     var notice by remember { mutableStateOf("") }
     var speaker by remember {mutableStateOf(prefs.getString("speaker","Puck") ?: "Puck")}
     var simultaneous by remember {mutableStateOf(false)}
-    var sms by remember(archiveRevision, archiveStatus) {mutableStateOf(prefs.getBoolean("searchSms",false))}
+    val sms by onlineSmsEnabled(prefs)
     val autoReply by vm.isAutoReplyEnabled.collectAsState()
     val keys by vm.allApiKeys.collectAsState()
     val allowSearch=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        sms=it[Manifest.permission.READ_SMS]==true
-        prefs.edit().putBoolean("searchSms",sms).apply()
+        prefs.edit().putBoolean("searchSms",it[Manifest.permission.READ_SMS]==true).apply()
     }
     val colors=MaterialTheme.colorScheme
     val pale=colors.onSurfaceVariant
@@ -193,10 +192,10 @@ fun VoiceAssistantScreen(vm:com.example.ui.JarvisViewModel,agenda:()->Unit) {
                 }
                 Text("برای تشخیص ترجیحات، متن حرفت در یک درخواست اضافه به مدل فرستاده می‌شود.",fontSize=12.sp,color=pale)
                 Row(verticalAlignment=Alignment.CenterVertically) {
-                    Text("دسترسی هوش مصنوعی به آرشیو محلی (چت و Live 1)",Modifier.weight(1f),color=colors.onSurface)
+                    Text("تحلیل آنلاین پیامک در چت و Live 1",Modifier.weight(1f),color=colors.onSurface)
                     Switch(sms,{
                         if(it) allowSearch.launch(arrayOf(Manifest.permission.READ_SMS))
-                        else {sms=false;prefs.edit().putBoolean("searchSms",false).apply()}
+                        else {prefs.edit().putBoolean("searchSms",false).apply()}
                     },enabled=!busy)
                 }
                 Text("فقط با قفل باز، اگر دربارهٔ مکالمه یا پیامکی سؤال کنی، حداکثر ۶۴ نتیجهٔ مرتبط به مدل ارسال می‌شود. برای فرستادن پیام باید خودت تأیید کنی.",fontSize=12.sp,color=pale)

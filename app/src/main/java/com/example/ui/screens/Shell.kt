@@ -132,7 +132,8 @@ private fun Timeline(vm:JarvisViewModel) {
     var refresh by remember { mutableIntStateOf(0) }
     var report by remember { mutableStateOf("بررسی حافظهٔ پیامک…") }
     var inspect by remember { mutableStateOf(false) }
-    LaunchedEffect(revision,progress,refresh) { report=app.archiveStatus() }
+    val online by onlineSmsEnabled(remember(app){app.getSharedPreferences("voice",0)})
+    LaunchedEffect(revision,progress,refresh,online) { report=app.archiveStatus() }
     if(inspect) AlertDialog(onDismissRequest={inspect=false},title={Text("حافظهٔ پیامک")},
         text={Text(report)},confirmButton={TextButton({inspect=false}){Text("بستن")}},
         dismissButton={TextButton({refresh++}){Text("بررسی دوباره")}})
@@ -140,10 +141,11 @@ private fun Timeline(vm:JarvisViewModel) {
     val busy by vm.isChatGenerating.collectAsState()
     val colors=MaterialTheme.colorScheme
     val list=rememberLazyListState()
+    val choice by app.index.contactDialog.state.collectAsState()
     val turns=remember(messages) {messages.asReversed()}
     var input by rememberSaveable {mutableStateOf("")}
     var clear by remember {mutableStateOf(false)}
-    LaunchedEffect(messages.size) { if(messages.isNotEmpty()) list.scrollToItem(0) }
+    LaunchedEffect(messages.lastOrNull()?.id) { if(messages.isNotEmpty()) list.scrollToItem(0) }
     Column(Modifier.fillMaxSize().padding(horizontal=16.dp)) {
         Row(verticalAlignment=Alignment.CenterVertically) {
             Text("روی این گوشی • ${messages.size} پیام",Modifier.weight(1f),style=MaterialTheme.typography.bodySmall)
@@ -152,7 +154,11 @@ private fun Timeline(vm:JarvisViewModel) {
         Surface(onClick={refresh++;inspect=true},color=colors.secondaryContainer,shape=RoundedCornerShape(16.dp)) {
             Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically) {
                 Icon(Icons.Default.Sms,"وضعیت پیامک",Modifier.size(18.dp))
-                Text(report.substringBefore('\n'),Modifier.weight(1f).padding(horizontal=8.dp),style=MaterialTheme.typography.bodySmall,maxLines=2,overflow=TextOverflow.Ellipsis)
+                Column(Modifier.weight(1f).padding(horizontal=8.dp)) {
+                    Text(report.substringBefore('\n'),style=MaterialTheme.typography.bodySmall,maxLines=2,overflow=TextOverflow.Ellipsis)
+                    if (report.contains("ذخیره‌شده روی این گوشی"))
+                        Text(if(online) "تحلیل آنلاین روشن" else "جست‌وجو روی گوشی",style=MaterialTheme.typography.labelSmall)
+                }
                 Text("v"+com.example.BuildConfig.VERSION_NAME,fontSize=12.sp,fontWeight=FontWeight.Bold)
             }
         }
@@ -168,6 +174,17 @@ private fun Timeline(vm:JarvisViewModel) {
                         Column(Modifier.padding(15.dp)) {
                             Text(if(mine)"من" else "JARVIS",color=if(mine) colors.primary else colors.secondary,fontWeight=FontWeight.Bold,fontSize=12.sp)
                             SelectionContainer { Text(msg.content,lineHeight=26.sp,fontSize=15.sp,color=if(msg.isError)colors.error else colors.onSurface) }
+                            val current=choice
+                            if (!busy && current!=null && msg.id==turns.firstOrNull()?.id &&
+                                msg.content==com.example.archive.LOCAL_PREFIX+current.prompt()) {
+                                current.visible.forEachIndexed { position,option ->
+                                    val number=current.first+position+1
+                                    OutlinedButton(onClick={vm.sendChatMessage("گزینه "+number)},
+                                        modifier=Modifier.fillMaxWidth()) { Text(option.caption) }
+                                }
+                                if (current.first+current.visible.size<current.options.size)
+                                    TextButton({vm.sendChatMessage("گزینه‌های بیشتر")}) {Text("گزینه‌های بیشتر")}
+                            }
                             Text(java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(msg.timestamp)),color=colors.onSurfaceVariant,fontSize=11.sp)
                         }
                     }

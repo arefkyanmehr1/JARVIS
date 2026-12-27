@@ -1,6 +1,7 @@
 package com.example.archive
 
 import com.example.ui.screens.Hit
+import com.example.ui.screens.normalized
 import java.util.Calendar
 
 private val groups=listOf(
@@ -18,12 +19,12 @@ internal fun topic(q:String):String {
     if("شماره" in words) return "شماره"
     return groups.flatten().firstOrNull { w->words.any {it==w || it==w+"م" || it==w+"مو" || it==w+"مون" || it==w+"مونو"} }.orEmpty()
 }
-internal data class SearchPage(val filter:Filter,val next:Int,val time:String,val expires:Long)
-internal fun Index.rememberPage(f:Filter,next:Int,time:String) {
-    page=SearchPage(f,next,time,android.os.SystemClock.elapsedRealtime()+900000L)
+internal data class SearchPage(val filter:Filter,val next:Int,val time:String,val expires:Long,val session:Boolean=false)
+internal fun Index.rememberPage(f:Filter,next:Int,time:String,session:Boolean=false) {
+    page=SearchPage(f,next,time,android.os.SystemClock.elapsedRealtime()+900000L,session)
 }
 internal fun Index.currentPage()=page?.takeIf {android.os.SystemClock.elapsedRealtime()<it.expires}
-internal val follow=Regex("""^(?:خب\s+|و\s+|پس\s+)*(قبلش|بعدش|ادامه|قدیمی تر|بعدی|پیام بعدی|پیام قبلی|بقیه|پیش از اون|(?:یک|دو|سه|چهار|\d+) (?:ماه|روز|سال) قبلش)(?:\s|[؟?!،.]|$)""")
+internal val follow=Regex("""^(?:خب\s+|و\s+|پس\s+)*(قبلیش|بعدیش|قبلش|بعدش|ادامه|قدیمی تر|بعدی|قبلی|پیام بعدی|پیام قبلی|پیام قبلش|پیام بعدش|گفتگوی قبلی|مکالمه قبلی|بقیه|پیش از اون|(?:یک|دو|سه|چهار|\d+) (?:ماه|روز|سال) قبلش)(?:\s|[؟?!،.]|$)""")
 internal fun shifted(p:SearchPage,q:String):Filter? {
     val match=Regex("""(یک|دو|سه|چهار|\d+) (ماه|روز|سال) قبلش""").find(q) ?: return null
     val n=match.groupValues[1].toIntOrNull() ?: listOf("","یک","دو","سه","چهار").indexOf(match.groupValues[1])
@@ -43,16 +44,10 @@ internal fun Index.readPage(f:Filter,start:Int,size:Int):Slice {
     val rows=mutableListOf<Hit>()
     var offset=start
     var chars=0
-    var last:Long?=null
-    val fmt=solarFormat()
+    val bounded=if(f.last) latestSession(f) ?: return Slice(emptyList(),start,false) else f
     while(true) {
-        val batch=find(f.copy(last=false),128,offset)
+        val batch=find(bounded,128,offset)
         for(hit in batch) {
-            if(f.last) {
-                val t=fmt.parse(hit.time)?.time
-                if(t!=null && last!=null && last-t>21600000L) return Slice(rows,offset,false)
-                last=t
-            }
             if(!blocked.containsMatchIn(hit.body)) {
                 if(rows.size>=size || chars+hit.body.take(600).length+hit.who.length+40>23500) return Slice(rows,offset,true)
                 rows+=hit
@@ -88,4 +83,19 @@ internal class PeriodSummary {
     }
     fun describe()="ارسال $sent، دریافت "+(total-sent)+" • نشانه‌های متنی: "+
         categories.entries.sortedByDescending {it.value}.joinToString("، ") {it.key+" "+it.value}.ifBlank {"—"}
+}
+
+internal fun conversationSummary(rows: List<Hit>, more: Boolean): String {
+    val topics = eventWords.mapValues { (_, pattern) -> rows.count { pattern.containsMatchIn(it.body) } }
+        .filterValues { it>0 }.entries.sortedByDescending { it.value }.take(3).map { it.key }
+    val common = setOf("سلام","باشه","ممنون","مرسی","خوبی","حتما","حتماً","فردا","امروز","دارم",
+        "داریم","داری","کردم","کردی","کنیم","است","برای","اینکه","همین","هستم","می‌کنم","دیگه","خیلی")
+    val representative = rows.maxByOrNull { hit ->
+        val words = nameWords(hit.body).filter { it.length>=3 && it !in common }.distinct()
+        words.size.coerceAtMost(15) + if (topics.any { eventWords[it]!!.containsMatchIn(hit.body) }) 4 else 0
+    } ?: return ""
+    val sample = representative.body.trim().take(180)
+    val part = if (more) "در این بخش از مکالمه" else "در این مکالمه"
+    return if (topics.isEmpty()) "$part یکی از پیام‌ها این بود «$sample»."
+        else "$part دربارهٔ "+topics.joinToString(" و ")+" صحبت کردید. از متن گفتگو «$sample»."
 }

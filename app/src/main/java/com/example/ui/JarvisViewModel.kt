@@ -201,16 +201,14 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun sendChatMessage(prompt: String) {
-        if (prompt.isBlank() || _isChatGenerating.value) return
+        if (prompt.isBlank() || !_isChatGenerating.compareAndSet(false,true)) return
 
         viewModelScope.launch {
-            _isChatGenerating.value = true
             try {
                 app.converse(prompt.trim())
             } finally {
                 _isChatGenerating.value = false
             }
-            _isChatGenerating.value = false
         }
     }
 
@@ -235,6 +233,8 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
 
     fun clearChat() {
         viewModelScope.launch {
+            app.index.contactDialog.set(null)
+            app.index.page=null
             chatRepo.clearConversation()
         }
     }

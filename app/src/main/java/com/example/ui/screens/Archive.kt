@@ -25,7 +25,7 @@ import java.util.*
 internal fun normalized(s:String) = s.lowercase().replace('ي','ی').replace('ك','ک')
     .map { it.digitToIntOrNull()?.digitToChar() ?: it }.joinToString("").replace("‌"," ").trim()
 
-internal data class Hit(val id:Long,val who:String,val time:String,val body:String)
+internal data class Hit(val id:Long,val who:String,val time:String,val body:String,val timestamp:Long=0)
 internal suspend fun search(app:JarvisApplication, person:String, word:String, day:Long?, limit:Int) = withContext(Dispatchers.IO) {
     if(com.example.archive.Imports.prefs(app).getBoolean("ready",false)) {
         return@withContext app.index.find(com.example.archive.Filter(person,word,day,day?.let { com.example.archive.dayAfter(it) }),limit)
@@ -46,7 +46,7 @@ internal suspend fun search(app:JarvisApplication, person:String, word:String, d
             val address = c.getString(1) ?: continue
             val label = names.getOrPut(address) { ContactHelper.getContactName(app,address)?.let { "$it · $address" } ?: address }
             if(!normalized(label).contains(name)) continue
-            hits += Hit(c.getLong(0),if(c.getInt(4)==1) "از $label" else "به $label",fmt.format(Date(c.getLong(3))),body)
+            hits += Hit(c.getLong(0),if(c.getInt(4)==1) "از $label" else "به $label",fmt.format(Date(c.getLong(3))),body,c.getLong(3))
         }
     }
     hits

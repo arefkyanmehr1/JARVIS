@@ -9,10 +9,10 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface ChatDao {
-    @Query("SELECT * FROM chat_messages WHERE conversationId = :convId ORDER BY timestamp ASC")
+    @Query("SELECT * FROM chat_messages WHERE conversationId = :convId ORDER BY timestamp ASC, id ASC")
     fun getMessages(convId: String = "assistant_main"): Flow<List<ChatMessageEntity>>
 
-    @Query("SELECT * FROM chat_messages WHERE conversationId = :convId ORDER BY timestamp DESC LIMIT :limit")
+    @Query("SELECT * FROM chat_messages WHERE conversationId = :convId ORDER BY timestamp DESC, id DESC LIMIT :limit")
     suspend fun getRecentMessages(convId: String = "assistant_main", limit: Int = 10): List<ChatMessageEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)

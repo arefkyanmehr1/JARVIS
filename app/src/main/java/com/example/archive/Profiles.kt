@@ -43,11 +43,3 @@ internal fun Index.decide(s:Suggestion,accept:Boolean) {
         db.setTransactionSuccessful()
     } finally {db.endTransaction()}
 }
-internal fun Index.ambiguous(q:String):String? {
-    val words=normalized(q).split(Regex("""[^\p{L}\p{N}]+""")).filter {it.length>=3}.toSet()
-    val found=mutableMapOf<String,MutableSet<String>>()
-    readableDatabase.rawQuery("SELECT peer,alias FROM aliases",null).use {c->
-        while(c.moveToNext()) for(w in c.getString(1).split(" ")) if(w in words) found.getOrPut(w){mutableSetOf()}.add(c.getString(0))
-    }
-    return found.entries.firstOrNull {it.value.size>1}?.key
-}

@@ -48,6 +48,7 @@ class ContactConversationTest {
     @Test fun archivedPhoneAndAddressBookDuplicateRepresentOneThread() {
         seed(mapOf(latin to "سارا"))
         app.index.relabelAll(mapOf("989120001111" to listOf("سارا"), "09120009999" to listOf("سارا")))
+        app.index.writableDatabase.execSQL("INSERT OR IGNORE INTO aliases VALUES(?,?)",arrayOf("989120001111","سارا"))
         val answer = ask(question)
         assertTrue(answer, answer.contains("تعمیرگاه"))
         assertFalse(answer.contains("گفتگوی قدیمی"))
@@ -79,5 +80,32 @@ class ContactConversationTest {
         assertTrue(answer, answer.contains("کتاب"))
         assertFalse(answer.contains("متن خصوصی"))
         assertFalse(answer.contains("تعمیرگاه"))
+    }
+    @Test fun sameSpellingStaysAmbiguousUntilANumberIsSelected() {
+        seed(mapOf(latin to "سارا احمدی", second to "سارا رضایی"))
+        ask(question)
+        val again = ask("sara")
+        assertTrue(again,again.contains("1111") && again.contains("2222"))
+        assertFalse(again.contains("متن خصوصی"))
+        val chosen = ask("گزینه ۲")
+        assertTrue(chosen,chosen.contains("تعمیرگاه"))
+        assertFalse(chosen.contains("متن خصوصی"))
+    }
+
+    @Test fun permissionIsRecheckedBeforeUsingASelectedContact() {
+        seed(mapOf(latin to "Sara", second to "سارا رضایی"))
+        ask(question)
+        shadowOf(app).denyPermissions(Manifest.permission.READ_SMS)
+        val reply = ask("sara")
+        assertTrue(reply,reply.contains("مجوز"))
+        assertFalse(reply.contains("تعمیرگاه"))
+    }
+
+    @Test fun colloquialPreviousMessageUsesTheSelectedThread() {
+        seed(mapOf(latin to "Sara"))
+        assertTrue(ask("آخرین پیام سارا چی بود؟").contains("مکانیک"))
+        val earlier=ask("قبلیش چی بود؟")
+        assertTrue(earlier,earlier.contains("تعمیرگاه"))
+        assertFalse(earlier.contains("مکانیک"))
     }
 }

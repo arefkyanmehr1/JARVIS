@@ -36,5 +36,5 @@ internal suspend fun JarvisApplication.archiveStatus():String=withContext(Dispat
     val online=getSharedPreferences("voice",0).getBoolean("searchSms",false)
     val contacts=if(checkSelfPermission(Manifest.permission.READ_CONTACTS)!=PackageManager.PERMISSION_GRANTED)
         "\nبرای پرسش با نام مخاطب، مجوز مخاطبین را در بخش پیامک فعال کن." else ""
-    state+contacts+"\n"+if(!prefs.getBoolean("ready",false) || count==0L) "برای جست‌وجو، دریافت پیامک‌ها باید کامل شود." else if(online)"دسترسی هوش مصنوعی به آرشیو محلی در چت و Live 1 روشن است." else "دسترسی هوش مصنوعی به آرشیو خاموش است؛ پاسخ‌ها فقط از حافظهٔ محلی می‌آیند."
+    state+contacts+"\n"+if(!prefs.getBoolean("ready",false) || count==0L) "برای جست‌وجو، دریافت پیامک‌ها باید کامل شود." else if(online)"جست‌وجوی محلی آماده است. تحلیل آنلاین در چت و Live 1 روشن است." else "جست‌وجوی چت روی گوشی آماده است. تحلیل آنلاین خاموش است."
 }
