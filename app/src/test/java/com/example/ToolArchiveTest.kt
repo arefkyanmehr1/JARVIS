@@ -19,6 +19,8 @@ class ToolArchiveTest {
     @Test fun inferredIdentityAndTwoYearsAgoToolSearchWithoutConfirmation() {
         val app=ApplicationProvider.getApplicationContext<JarvisApplication>()
         shadowOf(app).grantPermissions(android.Manifest.permission.READ_SMS)
+        app.index.clear()
+        Imports.prefs(app).edit().clear().apply()
         val phone="09128887777"
         val names=mapOf(phone to "شرکت")
         val t=dateRange("دو سال پیش")!!.first+60000L
@@ -36,7 +38,7 @@ class ToolArchiveTest {
 
         val found=JSONObject(runBlocking { app.runArchiveTool("search_messages",JSONObject()
             .put("person","سارا").put("from","دو سال پیش").put("word","ماشین")) })
-        assertEquals("ok",found.optString("status"))
+        assertEquals("found: $found", "ok",found.optString("status"))
         assertTrue(found.optString("identity_hint").contains("سارا"))
         assertEquals(1,found.optInt("shown"))
         val bodies=found.optJSONArray("messages")!!
@@ -47,6 +49,8 @@ class ToolArchiveTest {
     @Test fun distinguishesUnknownPersonFromMissingPermission() {
         val app=ApplicationProvider.getApplicationContext<JarvisApplication>()
         shadowOf(app).grantPermissions(android.Manifest.permission.READ_SMS)
+        app.index.clear()
+        Imports.prefs(app).edit().clear().apply()
         val phone="09123334444"
         Imports.prefs(app).edit().putBoolean("ready",true).commit()
         app.index.append(listOf(Row(1,phone,"سلام",System.currentTimeMillis(),false)),mapOf(phone to "مامان"))
