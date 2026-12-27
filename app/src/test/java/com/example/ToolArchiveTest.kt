@@ -43,7 +43,7 @@ class ToolArchiveTest {
         assertEquals(1,found.optInt("shown"))
         val bodies=found.optJSONArray("messages")!!
         assertTrue(bodies.getJSONObject(0).optString("body").contains("ماشین"))
-        assertTrue(bodies.getJSONObject(0).optString("time").matches(Regex("""\d{4}/\d{2}/\d{2} \d{2}:\d{2}""")))
+        assertTrue(bodies.getJSONObject(0).optString("time").matches(Regex("""[0-9۰-۹]{4}/[0-9۰-۹]{2}/[0-9۰-۹]{2} [0-9۰-۹]{2}:[0-9۰-۹]{2}""")))
     }
 
     @Test fun distinguishesUnknownPersonFromMissingPermission() {
