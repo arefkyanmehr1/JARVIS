@@ -35,7 +35,7 @@ suspend fun JarvisApplication.converse(text: String, voice: Boolean = false): Ai
         appendLine(memoryRepository.getMemoryContextString(40, text, personal = true))
     }
     val engine=ToolChatEngine(apiKeyDao,database.activityLogDao(),settingsRepository)
-    fun localFallback(): AiResult {
+    suspend fun localFallback(): AiResult {
         val local=runCatching { localAnswer(query) }.getOrNull()
         if(local!=null) return AiResult.Success(LOCAL_PREFIX+local,"local",0L,"LOCAL")
         val recalled=runCatching { recall(query) }.getOrNull()
