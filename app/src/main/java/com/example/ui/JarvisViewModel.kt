@@ -9,6 +9,8 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.JarvisApplication
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.example.converse
 import com.example.data.local.entity.ActivityLogEntity
 import com.example.data.local.entity.ApiKeyEntity
@@ -312,7 +314,7 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
                             status = "SENT"
                         )
                     )
-                    withContext(Dispatchers.IO) { com.example.archive.archiveLiveSms(app, destination, text, sentAt, true) }
+                    withContext(Dispatchers.IO) { com.example.archive.archiveLiveSms(app, destination, text, sentAt, true); Unit }
                     logRepo.log("SMS", "پیامک دستی ارسال شد", "به $destination: $text", "SUCCESS", destination)
                     onComplete(true, "پیامک با موفقیت ارسال شد.")
                 }

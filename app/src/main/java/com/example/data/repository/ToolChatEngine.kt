@@ -157,7 +157,7 @@ class ToolChatEngine(
                     val parts = response?.candidates?.firstOrNull()?.content?.parts.orEmpty()
                     val calls = parts.mapNotNull { it.functionCall }.map { c ->
                         DeepSeekToolCall(id = c.name, type = "function",
-                            function = DeepSeekFunctionCall(c.name, JSONObject(c.args ?: emptyMap()).toString()))
+                            function = DeepSeekFunctionCall(c.name, JSONObject(c.args ?: emptyMap<String, Any>()).toString()))
                     }
                     val text = parts.mapNotNull { it.text }.joinToString("\n").trim()
                     when {
