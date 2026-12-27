@@ -41,8 +41,15 @@ internal object ArchiveTools {
             "to" to prop("string", "End inclusive date in the same format; empty if none"),
             "direction" to prop("string", "sent or received or empty for both"),
             "latest" to prop("boolean", "True for the latest conversation only"),
-            "limit" to prop("integer", "Maximum messages to return, 1..64"),
+            "limit" to prop("integer", "Maximum messages to return, 1..200 (default 80)"),
             "offset" to prop("integer", "Continuation offset from a previous tool response")
+        )),
+        ToolSpec("find_person_by_content", "Identify who someone is from message CONTENT when the saved contact name differs or is missing (e.g. user says Sara but contact is saved as 'Work 2'). Searches the name/nickname inside all message bodies and returns phones ranked by mentions, with saved labels and sample messages. Use it whenever resolve_person fails, is ambiguous, or the user says 'figure out who'.", mapOf(
+            "name" to prop("string", "Name or nickname as the user said it, e.g. سارا")
+        ), listOf("name")),
+        ToolSpec("list_conversations", "List conversations (phones) with saved label, total message count and last message date, most recent first. Optional filter by label or phone fragment.", mapOf(
+            "query" to prop("string", "Optional label or phone fragment; empty for all"),
+            "limit" to prop("integer", "1..100")
         )),
         ToolSpec("get_conversation", "Read chronological context around a conversation with one person, optionally near a date.", mapOf(
             "person" to prop("string", "Resolved name or phone substring"),
@@ -102,7 +109,7 @@ internal object ArchiveTools {
 
 private fun JSONObject.str(key: String): String = optString(key).trim()
 private fun JSONObject.date(key: String): Long? = str(key).takeIf { it.isNotEmpty() }?.let(::parseToolDate)
-private fun JSONObject.limit(default: Int = 48): Int = (optInt("limit", default)).coerceIn(1, 64)
+private fun JSONObject.limit(default: Int = 80): Int = (optInt("limit", default)).coerceIn(1, 200)
 
 /** Accepts Persian relative phrases, Persian yyyy/mm/dd, and Gregorian yyyy-mm-dd. */
 internal fun parseToolDate(value: String): Long? {
@@ -123,7 +130,7 @@ internal fun parseToolDate(value: String): Long? {
 
 private fun hitsJson(rows: List<Hit>): JSONArray {
     val out = JSONArray()
-    for (h in rows) out.put(JSONObject().put("time", h.time).put("who", h.who).put("body", h.body.take(600)))
+    for (h in rows) out.put(JSONObject().put("time", h.time).put("who", h.who).put("body", h.body.take(1200)))
     return out
 }
 
@@ -161,9 +168,16 @@ private fun resolvePeer(app: JarvisApplication, raw: String): PeerResolution {
     val exact = app.index.matchingPeople(name)
     if (exact.size == 1) return PeerResolution(exact.single())
     if (exact.size > 1) {
-        val labels = exact.map { app.index.identities(it).firstOrNull()?.first ?: it }
-        return PeerResolution(null, JSONObject().put("status", "ambiguous").put("candidates", JSONArray(labels))
-            .put("message", "چند مخاطب با این نام پیدا شد: ${labels.joinToString("، ")}. نام کامل یا شماره بپرس."))
+        val cands = JSONArray()
+        for (p in exact.take(8)) {
+            val recent = app.index.find(Filter(person = p), 3).filterNot { blocked.containsMatchIn(it.body) }
+            cands.put(JSONObject().put("phone", p)
+                .put("names", JSONArray(app.index.identities(p).map { it.first }))
+                .put("total_messages", runCatching { app.index.timeline(Filter(person = p)).sumOf { it.second } }.getOrDefault(0))
+                .put("recent", hitsJson(recent)))
+        }
+        return PeerResolution(null, JSONObject().put("status", "ambiguous").put("candidates", cands)
+            .put("message", "چند مخاطب با این نام هست. با شمارهٔ هرکدام (فیلد phone) دوباره جست‌وجو کن و از محتوا/زمینهٔ گفتگو خودت تشخیص بده کدام منظور است؛ فقط اگر واقعاً نشد از کاربر بپرس."))
     }
     val tokens = name.split(Regex("""[^\p{L}\p{N}]+""")).filter { it.length >= 3 }.toSet()
     val hint = app.index.suggestions(true).filter { it.state!=0 }.filter { s -> s.alias.split(Regex("""[^\p{L}\p{N}]+""")).any { it in tokens } }
@@ -173,6 +187,8 @@ private fun resolvePeer(app: JarvisApplication, raw: String): PeerResolution {
         .put("message", "این نام در مخاطبین یا شواهد پیامها پیدا نشد؛ شماره یا نام ذخیرهشده را بپرس."))
 }
 
+private fun optIntSafe(o: JSONObject, k: String, d: Int) = o.optInt(k, d)
+
 internal suspend fun JarvisApplication.runArchiveTool(name: String, args: JSONObject): String = withContext(Dispatchers.IO) {
     val issue = accessIssue(this@runArchiveTool)
     val result = if (issue != null && name != "get_archive_status") issue else try {
@@ -181,7 +197,7 @@ internal suspend fun JarvisApplication.runArchiveTool(name: String, args: JSONOb
                 val base = issue ?: JSONObject().put("status", "ok")
                 base.put("count", index.count())
                     .put("ready", Imports.prefs(this@runArchiveTool).getBoolean("ready", false))
-                    .put("online", getSharedPreferences("voice", 0).getBoolean("searchSms", false))
+                    .put("online", getSharedPreferences("voice", 0).getBoolean("searchSms", true))
                     .put("contacts_permission", checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED)
                     .put("message", archiveStatus())
             }
@@ -261,6 +277,33 @@ internal suspend fun JarvisApplication.runArchiveTool(name: String, args: JSONOb
                         }
                     }
                 }
+            }
+            "find_person_by_content" -> {
+                val nameQ = normalized(args.str("name"))
+                require(nameQ.length >= 2) { "نام خیلی کوتاه است" }
+                val rows = JSONArray()
+                index.readableDatabase.rawQuery("""SELECT m.peer,p.label,count(*) c,max(m.ts) FROM msg m JOIN people p ON p.peer=m.peer
+                    WHERE instr(m.body,?)>0 GROUP BY m.peer ORDER BY c DESC LIMIT 10""", arrayOf(nameQ)).use { c ->
+                    while (c.moveToNext()) {
+                        val peer = c.getString(0)
+                        val samples = index.find(Filter(person = peer, word = nameQ), 4).filterNot { blocked.containsMatchIn(it.body) }
+                        rows.put(JSONObject().put("phone", peer).put("saved_label", c.getString(1))
+                            .put("mentions", c.getInt(2)).put("last", solarFormat().format(Date(c.getLong(3))))
+                            .put("samples", hitsJson(samples)))
+                    }
+                }
+                val saved = JSONArray()
+                for (p in index.matchingPeople(nameQ)) saved.put(JSONObject().put("phone", p).put("names", JSONArray(index.identities(p).map { it.first })))
+                JSONObject().put("status", "ok").put("saved_contacts_matching", saved).put("mentioned_in_messages", rows)
+                    .put("note", "نامی که در پیام‌های دریافتی از یک شماره به خودِ فرستنده اشاره دارد (امضا، «منم سارا») یا پیام‌های ارسالی که با این نام شروع می‌شوند (سلام سارا) قوی‌ترین نشانه‌اند.")
+            }
+            "list_conversations" -> {
+                val out = JSONArray()
+                val fmt = solarFormat()
+                for (p in index.peers(args.str("query"), (optIntSafe(args, "limit", 40)).coerceIn(1, 100)))
+                    out.put(JSONObject().put("phone", p.key).put("label", p.name).put("total", p.count).put("sent", p.sent)
+                        .put("last", fmt.format(Date(p.last))))
+                JSONObject().put("status", "ok").put("conversations", out)
             }
             "get_identity_evidence" -> {
                 val alias = normalized(args.str("alias"))

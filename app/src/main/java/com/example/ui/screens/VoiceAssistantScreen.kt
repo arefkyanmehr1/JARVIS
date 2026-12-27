@@ -104,7 +104,7 @@ fun VoiceAssistantScreen(vm:com.example.ui.JarvisViewModel,agenda:()->Unit) {
     var notice by remember { mutableStateOf("") }
     var speaker by remember {mutableStateOf(prefs.getString("speaker","Puck") ?: "Puck")}
     var simultaneous by remember {mutableStateOf(false)}
-    var sms by remember(archiveRevision, archiveStatus) {mutableStateOf(prefs.getBoolean("searchSms",false))}
+    var sms by remember(archiveRevision, archiveStatus) {mutableStateOf(prefs.getBoolean("searchSms",true))}
     val autoReply by vm.isAutoReplyEnabled.collectAsState()
     val keys by vm.allApiKeys.collectAsState()
     val allowSearch=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->

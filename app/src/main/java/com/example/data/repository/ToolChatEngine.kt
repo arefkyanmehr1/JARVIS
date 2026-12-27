@@ -31,7 +31,7 @@ class ToolChatEngine(
 ) {
     private sealed class Turn {
         data class Text(val text: String, val provider: String, val latency: Long) : Turn()
-        data class Calls(val calls: List<DeepSeekToolCall>, val provider: String, val latency: Long) : Turn()
+        data class Calls(val calls: List<DeepSeekToolCall>, val provider: String, val latency: Long, val raw: List<GeminiPart>? = null) : Turn()
         data class Failure(val message: String, val code: Int?) : Turn()
     }
 
@@ -51,20 +51,28 @@ class ToolChatEngine(
         for (key in keys) {
             val openAiMessages = mutableListOf<DeepSeekMessage>()
             if (instruction.isNotBlank()) openAiMessages.add(DeepSeekMessage(role = "system", content = instruction))
-            for ((role, text) in history.takeLast(12)) {
-                openAiMessages.add(DeepSeekMessage(role = if (role.equals("USER", true)) "user" else "assistant", content = text.take(1500)))
+            for ((role, text) in history.takeLast(16)) {
+                openAiMessages.add(DeepSeekMessage(role = if (role.equals("USER", true)) "user" else "assistant", content = text.take(4000)))
             }
             openAiMessages.add(DeepSeekMessage(role = "user", content = prompt))
 
             val geminiContents = mutableListOf<GeminiContent>()
-            for ((role, text) in history.takeLast(12)) {
-                geminiContents.add(GeminiContent(role = if (role.equals("USER", true)) "user" else "model", parts = listOf(GeminiPart(text = text.take(1500)))))
+            for ((role, text) in history.takeLast(16)) {
+                geminiContents.add(GeminiContent(role = if (role.equals("USER", true)) "user" else "model", parts = listOf(GeminiPart(text = text.take(4000)))))
             }
             geminiContents.add(GeminiContent(role = "user", parts = listOf(GeminiPart(text = prompt))))
 
             var failed = false
-            for (step in 0..6) {
-                val turn = callProvider(key, configuredModel, instruction, openAiMessages, geminiContents, allowTools = step < 6)
+            var model = configuredModel
+            val fallbacks = SettingsRepository.textModels.map { it.first }.filter { it != configuredModel }.toMutableList()
+            var step = 0
+            while (step <= MAX_STEPS) {
+                val turn = callProvider(key, model, instruction, openAiMessages, geminiContents, allowTools = step < MAX_STEPS)
+                // Quota/unknown-model on the selected model: retry the same turn on the next light model.
+                if (turn is Turn.Failure && (turn.code == 429 || turn.code == 404 || turn.code == 503) && key.isGemini() && fallbacks.isNotEmpty()) {
+                    model = fallbacks.removeAt(0); continue
+                }
+                step++
                 when (turn) {
                     is Turn.Failure -> {
                         lastError = turn.message; lastCode = turn.code
@@ -82,18 +90,21 @@ class ToolChatEngine(
                     }
                     is Turn.Calls -> {
                         val responses = mutableListOf<Pair<String, String>>()
+                        val ids = mutableListOf<String?>()
                         for (call in turn.calls) {
                             val fn = call.function ?: continue
                             val name = fn.name.orEmpty()
                             val args = runCatching { JSONObject(fn.arguments.orEmpty()) }.getOrDefault(JSONObject())
                             val output = executeTool(name, args)
                             responses += name to output
+                            ids += call.id
                         }
                         if (turn.provider == "GEMINI") {
-                            geminiContents.add(GeminiContent(role = "model",
-                                parts = turn.calls.mapNotNull { c -> c.function?.let { GeminiPart(functionCall = GeminiFunctionCall(it.name, runCatching { JSONObject(it.arguments.orEmpty()).toMap() }.getOrDefault(emptyMap<String, Any>()))) } }))
+                            // Echo the model's parts verbatim (incl. thoughtSignature) – Gemini 3+ rejects the turn otherwise.
+                            geminiContents.add(GeminiContent(role = "model", parts = turn.raw ?:
+                                turn.calls.mapNotNull { c -> c.function?.let { GeminiPart(functionCall = GeminiFunctionCall(name = it.name, args = runCatching { JSONObject(it.arguments.orEmpty()).toMap() }.getOrDefault(emptyMap<String, Any>()))) } }))
                             geminiContents.add(GeminiContent(role = "user",
-                                parts = responses.map { (n, r) -> GeminiPart(functionResponse = GeminiFunctionResponse(n, mapOf("result" to r))) }))
+                                parts = responses.mapIndexed { i, (n, r) -> GeminiPart(functionResponse = GeminiFunctionResponse(n, ids.getOrNull(i)?.takeIf { it != n }, mapOf("result" to r))) }))
                         } else {
                             openAiMessages.add(DeepSeekMessage(role = "assistant", content = null, toolCalls = turn.calls))
                             for ((n, r) in responses) {
@@ -106,7 +117,7 @@ class ToolChatEngine(
             }
             if (!failed) {
                 // Budget exhausted: ask for the best grounded summary from collected tool responses.
-                val finish = callProvider(key, configuredModel, instruction, openAiMessages, geminiContents, allowTools = false)
+                val finish = callProvider(key, model, instruction, openAiMessages, geminiContents, allowTools = false)
                 if (finish is Turn.Text) return@withContext AiResult.Success(finish.text.trim(), key.name, finish.latency, finish.provider)
             }
         }
@@ -126,11 +137,11 @@ class ToolChatEngine(
             when {
                 key.isGemini() -> {
                     val cleanKey = key.apiKey.removeSurrounding("\"").removeSurrounding("'").removePrefix("Bearer ").trim()
-                    val model = configuredModel.removePrefix("models/").trim().ifBlank { "gemini-flash-lite-latest" }
+                    val model = configuredModel.removePrefix("models/").trim().ifBlank { SettingsRepository.DEFAULT_AI_MODEL }
                     val request = GeminiRequest(
                         contents = geminiContents,
                         systemInstruction = if (instruction.isNotBlank()) GeminiContent(parts = listOf(GeminiPart(text = instruction))) else null,
-                        generationConfig = GeminiConfig(temperature = 0.3f, maxOutputTokens = 3072),
+                        generationConfig = GeminiConfig(temperature = 0.3f, maxOutputTokens = 8192),
                         tools = if (allowTools) listOf(ArchiveTools.geminiTools()) else null
                     )
                     val useRelay = settingsRepo.isGeminiRelayEnabled()
@@ -149,12 +160,12 @@ class ToolChatEngine(
                     }
                     val parts = response?.candidates?.firstOrNull()?.content?.parts.orEmpty()
                     val calls = parts.mapNotNull { it.functionCall }.map { c ->
-                        DeepSeekToolCall(id = c.name, type = "function",
+                        DeepSeekToolCall(id = c.id ?: c.name, type = "function",
                             function = DeepSeekFunctionCall(c.name, JSONObject(c.args ?: emptyMap<String, Any>()).toString()))
                     }
-                    val text = parts.mapNotNull { it.text }.joinToString("\n").trim()
+                    val text = parts.filter { it.thought != true }.mapNotNull { it.text }.joinToString("\n").trim()
                     when {
-                        calls.isNotEmpty() -> Turn.Calls(calls, "GEMINI", System.currentTimeMillis() - start)
+                        calls.isNotEmpty() -> Turn.Calls(calls, "GEMINI", System.currentTimeMillis() - start, parts)
                         text.isNotEmpty() -> Turn.Text(text, "GEMINI", System.currentTimeMillis() - start)
                         else -> Turn.Failure("پاسخ خالی از مدل Gemini", null)
                     }
@@ -199,6 +210,8 @@ class ToolChatEngine(
         }
     }
 }
+
+private const val MAX_STEPS = 10
 
 private fun JSONObject.toMap(): Map<String, Any> {
     val out = mutableMapOf<String, Any>()

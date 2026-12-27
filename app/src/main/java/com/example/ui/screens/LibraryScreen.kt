@@ -29,7 +29,7 @@ internal fun ArchiveWelcome(content:@Composable ()->Unit) {
     if(!show) { content();return }
     val status by Imports.progress.collectAsState()
     val revision by Imports.revision.collectAsState()
-    var ai by androidx.compose.runtime.saveable.rememberSaveable {mutableStateOf(voice.getBoolean("searchSms",false))}
+    var ai by androidx.compose.runtime.saveable.rememberSaveable {mutableStateOf(voice.getBoolean("searchSms",true))}
     var denied by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var running by remember { mutableStateOf(Imports.enabled(app)) }
     val ready=remember(revision,status,running){prefs.getBoolean("ready",false)}
@@ -92,7 +92,7 @@ internal fun LocalThreads(app:JarvisApplication) {
     val status by Imports.progress.collectAsState()
     val revision by Imports.revision.collectAsState()
     var enabled by remember {mutableStateOf(Imports.enabled(app))}
-    var ai by remember {mutableStateOf(voice.getBoolean("searchSms",false))}
+    var ai by remember {mutableStateOf(voice.getBoolean("searchSms",true))}
     var proposals by remember { mutableStateOf(emptyList<Suggestion>()) }
     var review by remember { mutableStateOf(false) }
     var health by remember {mutableStateOf("")}

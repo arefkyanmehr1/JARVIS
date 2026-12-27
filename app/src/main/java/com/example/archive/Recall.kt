@@ -148,7 +148,7 @@ internal suspend fun JarvisApplication.recall(text:String,selectedPeer:String?=n
     val explicit=recallIntent.containsMatchIn(q) || smsIntent(q) || resume || q.contains("آمار گفتگو")
     if(!explicit && !localArchiveReady(this@recall)) return@withContext null
     if(!localArchiveReady(this@recall)) return@withContext direct(archiveStatus())
-    val online=getSharedPreferences("voice",0).getBoolean("searchSms",false)
+    val online=getSharedPreferences("voice",0).getBoolean("searchSms",true)
     var person=selectedPeer ?: if(resume) previous!!.filter.person else index.resolve(q)
     if(!explicit && (person==null || !Regex("کی|چه|چرا|کجا|چقدر|یادته|گفت|نوشت|قول|فرستاد|راجع|درباره|خلاصه|رابطه|تحلیل|دعوا|اختلاف|پول|ناراحت|سال پیش|سال قبل|آمار|چی").containsMatchIn(q))) return@withContext null
     val range=try {dateRange(q)} catch(_:Exception){return@withContext direct("تاریخ معتبر نیست. تاریخ شمسی را مثل ۱۴۰۳/۰۶/۲۰ بنویس.")}

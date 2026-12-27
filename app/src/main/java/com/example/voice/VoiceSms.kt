@@ -22,7 +22,7 @@ internal class VoiceSms(val app: JarvisApplication) {
             })))
     }
     fun allowed() = app.checkSelfPermission(android.Manifest.permission.READ_SMS) == android.content.pm.PackageManager.PERMISSION_GRANTED &&
-        app.getSharedPreferences("voice",0).getBoolean("searchSms",false) &&
+        app.getSharedPreferences("voice",0).getBoolean("searchSms",true) &&
         !app.getSystemService(KeyguardManager::class.java).isDeviceLocked
     suspend fun answer(calls: JSONArray): String {
         val responses = JSONArray()

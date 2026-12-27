@@ -33,7 +33,7 @@ internal suspend fun JarvisApplication.archiveStatus():String=withContext(Dispat
         else -> "به $count پیامک ذخیره‌شده روی این گوشی دسترسی دارم."+
             (if(!Imports.enabled(this@archiveStatus)) " همگام‌سازی متوقف است." else "")
     }
-    val online=getSharedPreferences("voice",0).getBoolean("searchSms",false)
+    val online=getSharedPreferences("voice",0).getBoolean("searchSms",true)
     val contacts=if(checkSelfPermission(Manifest.permission.READ_CONTACTS)!=PackageManager.PERMISSION_GRANTED)
         "\nبرای پرسش با نام مخاطب، مجوز مخاطبین را در بخش پیامک فعال کن." else ""
     state+contacts+"\n"+if(!prefs.getBoolean("ready",false) || count==0L) "برای جست‌وجو، دریافت پیامک‌ها باید کامل شود." else if(online)"دسترسی هوش مصنوعی به آرشیو محلی در چت و Live 1 روشن است." else "دسترسی هوش مصنوعی به آرشیو خاموش است؛ پاسخ‌ها فقط از حافظهٔ محلی می‌آیند."

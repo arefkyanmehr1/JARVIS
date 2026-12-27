@@ -52,6 +52,11 @@ class JarvisApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         instance = this
+        // v3.1 migration: AI archive access was off by default, so the assistant never saw the SMS archive.
+        getSharedPreferences("voice", 0).let { p ->
+            if (!p.getBoolean("migratedArchiveAi31", false))
+                p.edit().putBoolean("searchSms", true).putBoolean("migratedArchiveAi31", true).apply()
+        }
     }
 
     companion object {

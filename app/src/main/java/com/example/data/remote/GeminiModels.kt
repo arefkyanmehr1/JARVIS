@@ -33,18 +33,23 @@ data class GeminiContent(
 data class GeminiPart(
     @Json(name = "text") val text: String? = null,
     @Json(name = "functionCall") val functionCall: GeminiFunctionCall? = null,
-    @Json(name = "functionResponse") val functionResponse: GeminiFunctionResponse? = null
+    @Json(name = "functionResponse") val functionResponse: GeminiFunctionResponse? = null,
+    // Required by Gemini 3+/Hydrogen: must be echoed back verbatim with the functionCall part.
+    @Json(name = "thoughtSignature") val thoughtSignature: String? = null,
+    @Json(name = "thought") val thought: Boolean? = null
 )
 
 @JsonClass(generateAdapter = true)
 data class GeminiFunctionCall(
     @Json(name = "name") val name: String? = null,
+    @Json(name = "id") val id: String? = null,
     @Json(name = "args") val args: Map<String, Any>? = null
 )
 
 @JsonClass(generateAdapter = true)
 data class GeminiFunctionResponse(
     @Json(name = "name") val name: String? = null,
+    @Json(name = "id") val id: String? = null,
     @Json(name = "response") val response: Map<String, Any>? = null
 )
 

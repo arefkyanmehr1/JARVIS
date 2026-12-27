@@ -132,7 +132,7 @@ private fun Timeline(vm:JarvisViewModel) {
     var refresh by remember { mutableIntStateOf(0) }
     var report by remember { mutableStateOf("بررسی حافظهٔ پیامک…") }
     var inspect by remember { mutableStateOf(false) }
-    val online=app.getSharedPreferences("voice",0).getBoolean("searchSms",false)
+    val online=app.getSharedPreferences("voice",0).getBoolean("searchSms",true)
     LaunchedEffect(revision,progress,refresh,online) { report=app.archiveStatus() }
     if(inspect) AlertDialog(onDismissRequest={inspect=false},title={Text("حافظهٔ پیامک")},
         text={Text(report)},confirmButton={TextButton({inspect=false}){Text("بستن")}},
