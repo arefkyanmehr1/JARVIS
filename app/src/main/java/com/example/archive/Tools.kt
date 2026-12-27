@@ -153,23 +153,24 @@ private fun accessIssue(app: JarvisApplication): JSONObject? {
     return null
 }
 
-private fun resolvePeer(app: JarvisApplication, raw: String): Pair<String?, JSONObject?> {
+private data class PeerResolution(val peer: String?, val error: JSONObject? = null, val note: String = "")
+
+private fun resolvePeer(app: JarvisApplication, raw: String): PeerResolution {
     val name = normalized(raw.trim())
-    if (name.isEmpty()) return null to null
+    if (name.isEmpty()) return PeerResolution(null)
     val exact = app.index.matchingPeople(name)
-    if (exact.size == 1) return exact.single() to null
+    if (exact.size == 1) return PeerResolution(exact.single())
     if (exact.size > 1) {
         val labels = exact.map { app.index.identities(it).firstOrNull()?.first ?: it }
-        return null to JSONObject().put("status", "ambiguous").put("candidates", JSONArray(labels))
-            .put("message", "چند مخاطب با این نام پیدا شد: ${labels.joinToString("، ")}. نام کامل یا شماره بپرس.")
+        return PeerResolution(null, JSONObject().put("status", "ambiguous").put("candidates", JSONArray(labels))
+            .put("message", "چند مخاطب با این نام پیدا شد: ${labels.joinToString("، ")}. نام کامل یا شماره بپرس."))
     }
     val tokens = name.split(Regex("""[^\p{L}\p{N}]+""")).filter { it.length >= 3 }.toSet()
     val hint = app.index.suggestions(true).filter { s -> s.alias.split(Regex("""[^\p{L}\p{N}]+""")).any { it in tokens } }
         .maxByOrNull { it.weight * 3 + it.count * 2 }
-    if (hint != null) return hint.peer to JSONObject().put("identity_hint",
-        "هویت احتمالی «${hint.alias}» برای شمارهٔ پایان‌یافته به ${hint.peer.takeLast(4)} با ${hint.count} نشانهٔ متنی")
-    return null to JSONObject().put("status", "person_not_found")
-        .put("message", "این نام در مخاطبین یا شواهد پیامها پیدا نشد؛ شماره یا نام ذخیرهشده را بپرس.")
+    if (hint != null) return PeerResolution(hint.peer, note = "هویت احتمالی «${hint.alias}» برای شمارهٔ پایان‌یافته به ${hint.peer.takeLast(4)} با ${hint.count} نشانهٔ متنی")
+    return PeerResolution(null, JSONObject().put("status", "person_not_found")
+        .put("message", "این نام در مخاطبین یا شواهد پیامها پیدا نشد؛ شماره یا نام ذخیرهشده را بپرس."))
 }
 
 internal suspend fun JarvisApplication.runArchiveTool(name: String, args: JSONObject): String = withContext(Dispatchers.IO) {
@@ -205,9 +206,11 @@ internal suspend fun JarvisApplication.runArchiveTool(name: String, args: JSONOb
                 JSONObject().put("status", "ok").put("contacts", out).put("identity_hints", hArr)
             }
             "search_messages", "get_conversation", "search_by_date", "get_person_timeline", "get_events", "get_statistics" -> {
-                val (peer, err) = resolvePeer(this@runArchiveTool, args.str("person"))
-                if (err != null) err
+                val resolved = resolvePeer(this@runArchiveTool, args.str("person"))
+                val peer = resolved.peer
+                if (resolved.error != null) resolved.error
                 else {
+                    fun withNote(json: JSONObject): JSONObject = if (resolved.note.isEmpty()) json else json.put("identity_hint", resolved.note)
                     val nearStamp = if (name == "get_conversation") parseToolDate(args.str("near")) else null
                     val from = nearStamp ?: args.date("from")
                     val to = args.date("to") ?: nearStamp?.let {
@@ -218,14 +221,14 @@ internal suspend fun JarvisApplication.runArchiveTool(name: String, args: JSONOb
                     val f = Filter(person = peer.orEmpty(), word = word, from = from, until = to,
                         last = args.optBoolean("latest", false), sent = direction)
                     when (name) {
-                        "search_messages" -> pageJson(this@runArchiveTool, f, args.optInt("offset", 0).coerceAtLeast(0), args.limit())
-                        "get_conversation" -> pageJson(this@runArchiveTool, f.copy(last = false), 0, args.limit())
-                        "search_by_date" -> pageJson(this@runArchiveTool, f.copy(last = false), 0, args.limit())
+                        "search_messages" -> withNote(pageJson(this@runArchiveTool, f, args.optInt("offset", 0).coerceAtLeast(0), args.limit()))
+                        "get_conversation" -> withNote(pageJson(this@runArchiveTool, f.copy(last = false), 0, args.limit()))
+                        "search_by_date" -> withNote(pageJson(this@runArchiveTool, f.copy(last = false), 0, args.limit()))
                         "get_person_timeline" -> {
                             val rows = JSONArray()
                             for ((month, count) in index.timeline(f)) rows.put(JSONObject().put("month", month).put("count", count))
-                            JSONObject().put("status", "ok").put("calendar", "Persian").put("timeline", rows)
-                                .put("total", rows.length()).put("digest", index.digest(f))
+                            withNote(JSONObject().put("status", "ok").put("calendar", "Persian").put("timeline", rows)
+                                .put("total", rows.length()).put("digest", index.digest(f)))
                         }
                         "get_events" -> {
                             val cat = args.str("category")
@@ -246,15 +249,15 @@ internal suspend fun JarvisApplication.runArchiveTool(name: String, args: JSONOb
                                         .put("time", fmt.format(Date(c.getLong(1)))).put("body", body.take(400)))
                                 }
                             }
-                            JSONObject().put("status", "ok").put("calendar", "Persian").put("events", events)
-                                .put("note", "نشانهٔ کلمه‌ای است و وقوع رویداد را به‌تنهایی اثبات نمیکند.")
+                            withNote(JSONObject().put("status", "ok").put("calendar", "Persian").put("events", events)
+                                .put("note", "نشانهٔ کلمه‌ای است و وقوع رویداد را به‌تنهایی اثبات نمیکند."))
                         }
                         else -> {
                             val counts = index.timeline(f)
-                            JSONObject().put("status", "ok").put("calendar", "Persian")
+                            withNote(JSONObject().put("status", "ok").put("calendar", "Persian")
                                 .put("total", counts.sumOf { it.second })
                                 .put("digest", index.digest(f))
-                                .put("monthly", JSONArray(counts.map { JSONObject().put("month", it.first).put("count", it.second) }))
+                                .put("monthly", JSONArray(counts.map { JSONObject().put("month", it.first).put("count", it.second) })))
                         }
                     }
                 }
