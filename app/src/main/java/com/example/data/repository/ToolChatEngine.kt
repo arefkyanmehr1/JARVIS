@@ -42,14 +42,7 @@ class ToolChatEngine(
         executeTool: suspend (String, JSONObject) -> String
     ): AiResult = withContext(Dispatchers.IO) {
         val configuredModel = settingsRepo.getAiModel()
-        val keys = apiKeyDao.getActiveKeys().filter { key ->
-            when {
-                configuredModel.startsWith("gemini") -> key.isGemini() && !key.isOpenAi() && !key.isAiml()
-                configuredModel.startsWith("gpt") -> key.isOpenAi() && !key.isGemini()
-                configuredModel.startsWith("openai/") -> key.isAiml() && !key.isGemini()
-                else -> key.isDeepSeek() && !key.isGemini()
-            }
-        }
+        val keys = apiKeyDao.getActiveKeys().filter {it.isGemini() && !it.isOpenAi() && !it.isAiml()}
         if (keys.isEmpty()) return@withContext AiResult.Error(
             "کلید فعالی برای مدل انتخابی پیدا نشد. مدیریت کلیدها را بررسی کن.", "No active key")
 

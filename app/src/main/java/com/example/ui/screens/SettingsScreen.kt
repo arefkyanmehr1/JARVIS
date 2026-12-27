@@ -796,15 +796,7 @@ fun SettingsScreen(viewModel: JarvisViewModel) {
 
                 Spacer(modifier = Modifier.height(6.dp))
 
-                val availableModels = listOf(
-                    "gemini-3.5-flash-lite" to "Gemini 3.5 Flash-Lite · روزمره و اقتصادی",
-                    "gemini-4-hydrogen" to "Gemini Hydrogen · تحلیل و گفتگو",
-                    "gemini-3.1-flash-lite" to "Gemini 3.1 Flash-Lite",
-                    "gpt-4o-mini" to "ChatGPT: GPT-4o-Mini (بسیار سریع و اقتصادی)",
-                    "gpt-5.6-luna" to "ChatGPT: GPT-5.6 Luna (بهینه برای حجم بالا)",
-                    "openai/gpt-5-5" to "AIML API: OpenAI GPT-5-5 (پروکسی)",
-                    "deepseek-chat" to "DeepSeek Chat (نسخه رسمی V3)"
-                )
+                val availableModels = com.example.data.repository.SettingsRepository.textModels
 
                 availableModels.forEach { (modelKey, modelLabel) ->
                     val isSelected = activeModel.equals(modelKey, ignoreCase = true)

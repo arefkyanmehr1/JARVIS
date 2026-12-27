@@ -12,7 +12,35 @@ private val turns = Mutex()
 
 suspend fun JarvisApplication.converse(text: String, voice: Boolean = false): AiResult = turns.withLock {
     val recent=chatRepository.getRecentMessages(limit = 20)
-    val query=smsTurn(text,recent.filter { it.sender=="USER" && System.currentTimeMillis()-it.timestamp in 0L..1800000L }.map {it.content})
+    var query=smsTurn(text,recent.filter { it.sender=="USER" && System.currentTimeMillis()-it.timestamp in 0L..1800000L }.map {it.content})
+    var selected:String?=null
+    val prompt=withContext(Dispatchers.IO) {
+        if(!localArchiveReady(this@converse)) {
+            val wasChoosing=index.contactDialog.active()!=null
+            index.contactDialog.set(null)
+            return@withContext if(wasChoosing) archiveStatus() else null
+        }
+        val dialog=index.contactDialog
+        val pending=dialog.active()
+        if(pending==null && !recallIntent.containsMatchIn(query) && !smsIntent(query)) return@withContext null
+        val contacts=index.directory()
+        if(pending!=null) when(val reply=dialog.reply(pending,text,contacts)) {
+            is ContactReply.Pick -> {selected=reply.peer;query=pending.request;dialog.set(null);return@withContext null}
+            is ContactReply.Prompt -> return@withContext reply.text
+            ContactReply.NewRequest -> Unit
+        }
+        val matches=contacts.mentionedIn(query)
+        if(matches.size>1) {
+            val choice=ContactQuestion(query,matches.map { ContactOption(it.contact.peer,it.contact.label) })
+            dialog.set(choice)
+            choice.prompt()
+        } else {selected=matches.singleOrNull()?.contact?.peer;null}
+    }
+    if(prompt!=null) {
+        chatRepository.insertUserMessage(text)
+        chatRepository.insertJarvisMessage(LOCAL_PREFIX+prompt)
+        return@withLock AiResult.Success(LOCAL_PREFIX+prompt,"local",0L,"LOCAL")
+    }
     if(archiveQuestion(query)) {
         chatRepository.insertUserMessage(text)
         val reply=LOCAL_PREFIX+archiveStatus()
@@ -36,17 +64,29 @@ suspend fun JarvisApplication.converse(text: String, voice: Boolean = false): Ai
     }
     val engine=ToolChatEngine(apiKeyDao,database.activityLogDao(),settingsRepository)
     suspend fun localFallback(): AiResult {
-        val local=runCatching { localAnswer(query) }.getOrNull()
+        val local=runCatching { localAnswer(query,selected) }.getOrNull()
         if(local!=null) return AiResult.Success(LOCAL_PREFIX+local,"local",0L,"LOCAL")
-        val recalled=runCatching { recall(query) }.getOrNull()
+        val recalled=runCatching { recall(query,selected) }.getOrNull()
         if(recalled!=null) return AiResult.Success(LOCAL_PREFIX+recalled.text,"local",0L,"LOCAL")
         if(issue!=null) return AiResult.Success(LOCAL_PREFIX+issue,"local",0L,"LOCAL")
         return AiResult.Error("ارتباط با مدل برقرار نشد. اگر منظورت سوابق پیامک است، نام مخاطب یا بازهٔ زمانی را مشخص کن.", "offline")
     }
     val result = try {
         withTimeoutOrNull(if (voice) 60000L else 90000L) {
-            when (val tool=engine.chat(query,history,instruction) { name,args -> runArchiveTool(name,args) }) {
-                is AiResult.Success -> tool
+            val prefs=getSharedPreferences("voice",0)
+            if(!prefs.getBoolean("searchSms",false) && (selected!=null || smsIntent(query) || recallIntent.containsMatchIn(query))) return@withTimeoutOrNull localFallback()
+            val scoped=selected?.let { query+"\nمخاطب انتخاب‌شده برای این سؤال: "+it } ?: query
+            var usedArchive=false
+            when (val tool=engine.chat(scoped,history,instruction) { name,args ->
+                if(!prefs.getBoolean("searchSms",false)) """{"status":"local_only"}"""
+                else {
+                    usedArchive=true
+                    if(selected!=null && name in setOf("get_conversation","search_messages","get_person_timeline","search_by_date","get_events","get_statistics")) args.put("person",selected)
+                    val data=runArchiveTool(name,args)
+                    if(prefs.getBoolean("searchSms",false) && localAccessIssue(this@converse)==null) data else """{"status":"local_only"}"""
+                }
+            }) {
+                is AiResult.Success -> if(usedArchive) tool.copy(text=LOCAL_PREFIX+tool.text) else if(selected!=null || smsIntent(query)) localFallback() else tool
                 is AiResult.Error -> localFallback()
             }
         } ?: localFallback()
@@ -58,10 +98,10 @@ suspend fun JarvisApplication.converse(text: String, voice: Boolean = false): Ai
         System.currentTimeMillis()-last.timestamp<60000L
     when (result) {
         is AiResult.Success -> {
-            if(!recentDuplicate(result.text)) chatRepository.insertJarvisMessage(result.text)
+            chatRepository.insertJarvisMessage(result.text)
             if(result.provider!="LOCAL" && !result.text.startsWith(LOCAL_PREFIX) && !smsIntent(query)) learnPreference(text)
         }
-        is AiResult.Error -> if(!recentDuplicate(result.message)) chatRepository.insertJarvisMessage(result.message, true)
+        is AiResult.Error -> chatRepository.insertJarvisMessage(result.message, true)
     }
     result
 }

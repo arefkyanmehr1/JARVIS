@@ -50,14 +50,7 @@ class AiRepository(
 
         val configuredModel = settingsRepo.getAiModel()
         // Rotate only within the chosen provider. Do not send private context elsewhere on failure.
-        activeKeys.retainAll { key ->
-            when {
-                configuredModel.startsWith("gemini") -> key.isGemini() && !key.isOpenAi() && !key.isAiml()
-                configuredModel.startsWith("gpt") -> key.isOpenAi() && !key.isGemini()
-                configuredModel.startsWith("openai/") -> key.isAiml() && !key.isGemini()
-                else -> key.isDeepSeek() && !key.isGemini()
-            }
-        }
+        activeKeys.retainAll { it.isGemini() && !it.isOpenAi() && !it.isAiml() }
         if (activeKeys.isEmpty()) return@withContext AiResult.Error(
             "کلید فعال برای مدل انتخابی پیدا نشد. مدیریت کلیدها را بررسی کن.", "No active key")
         val systemInstruction = customSystemInstruction ?: settingsRepo.getSystemPrompt()
@@ -456,6 +449,7 @@ class AiRepository(
         provider: String? = null
     ): Result<String> = withContext(Dispatchers.IO) {
         val trimmedKey = apiKey.trim()
+        if(provider!=null && !provider.equals("GEMINI",true) || trimmedKey.startsWith("sk-")) return@withContext Result.failure(IllegalArgumentException("فقط کلید Gemini پذیرفته می‌شود."))
         val resolvedProvider = when {
             provider.equals("OPENAI", ignoreCase = true) || trimmedKey.startsWith("sk-proj-") -> "OPENAI"
             provider.equals("AIML", ignoreCase = true) || (trimmedKey.length == 32 && !trimmedKey.startsWith("sk-")) -> "AIML"

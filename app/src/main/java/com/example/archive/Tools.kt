@@ -166,7 +166,7 @@ private fun resolvePeer(app: JarvisApplication, raw: String): PeerResolution {
             .put("message", "چند مخاطب با این نام پیدا شد: ${labels.joinToString("، ")}. نام کامل یا شماره بپرس."))
     }
     val tokens = name.split(Regex("""[^\p{L}\p{N}]+""")).filter { it.length >= 3 }.toSet()
-    val hint = app.index.suggestions(true).filter { s -> s.alias.split(Regex("""[^\p{L}\p{N}]+""")).any { it in tokens } }
+    val hint = app.index.suggestions(true).filter { it.state!=0 }.filter { s -> s.alias.split(Regex("""[^\p{L}\p{N}]+""")).any { it in tokens } }
         .maxByOrNull { it.weight * 3 + it.count * 2 }
     if (hint != null) return PeerResolution(hint.peer, note = "هویت احتمالی «${hint.alias}» برای شمارهٔ پایان‌یافته به ${hint.peer.takeLast(4)} با ${hint.count} نشانهٔ متنی")
     return PeerResolution(null, JSONObject().put("status", "person_not_found")
@@ -222,7 +222,7 @@ internal suspend fun JarvisApplication.runArchiveTool(name: String, args: JSONOb
                         last = args.optBoolean("latest", false), sent = direction)
                     when (name) {
                         "search_messages" -> withNote(pageJson(this@runArchiveTool, f, args.optInt("offset", 0).coerceAtLeast(0), args.limit()))
-                        "get_conversation" -> withNote(pageJson(this@runArchiveTool, f.copy(last = false), 0, args.limit()))
+                        "get_conversation" -> withNote(pageJson(this@runArchiveTool, f, args.optInt("offset",0).coerceAtLeast(0), args.limit()))
                         "search_by_date" -> withNote(pageJson(this@runArchiveTool, f.copy(last = false), 0, args.limit()))
                         "get_person_timeline" -> {
                             val rows = JSONArray()

@@ -196,7 +196,7 @@ internal fun LocalThreads(app:JarvisApplication) {
                         Text("ارسال ${peer.sent}    دریافت ${peer.count-peer.sent}",style=MaterialTheme.typography.labelMedium)
                         Text("${peer.count} پیام • ${peer.days} روز",color=colors.onSurfaceVariant,style=MaterialTheme.typography.bodySmall)
                     }
-                    Text(java.text.DateFormat.getDateInstance(java.text.DateFormat.SHORT).format(Date(peer.last)),style=MaterialTheme.typography.labelMedium)
+                    Text(solarFormat().format(Date(peer.last)).substringBefore(" "),style=MaterialTheme.typography.labelMedium)
                 }
             }
         }

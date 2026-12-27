@@ -12,13 +12,14 @@ private val lastMessage=Regex("""(?:آخرین|اخرین|آخرین بار|اخ
 private val outgoing=Regex("""پیام(?:ک)?م\b|پیام(?:ک)? به |فرستادم|دادم|ارسالی|ارسال کردم""")
 private val incoming=Regex("""پیام(?:ک)? از |دریافتی|برام فرستاد|بهم گفت|بهم داد|فرستاده|به من داد""")
 private val family=listOf(setOf("مادرم","مامانم","مادر","مامان"),setOf("پدرم","بابام","پدر","بابا"))
-internal fun Index.lastFor(text:String):String? {
+internal fun Index.lastFor(text:String,selectedPeer:String?=null):String? {
     val q=normalized(text)
     if(!lastMessage.containsMatchIn(q) || Regex("دیروز|پارسال|هفته|ماه|خلاصه|پیدا|امروز|سال|قبل از|درباره").containsMatchIn(q.replace("ارسال",""))) return null
     val words=q.split(Regex("[^\\p{L}\\p{N}]+"))
     val aliases=family.firstOrNull {group->words.any {it in group}}
     val label=resolve(q) ?: words.firstOrNull {it.length>=7 && it.all(Char::isDigit)}
     val keys=when {
+        selectedPeer!=null->listOf(selectedPeer)
         label!=null->matchingPeople(label)
         aliases!=null->aliases.filter { resolve(it)==it }.flatMap {matchingPeople(it)}.distinct()
         else->return if(ambiguous(q)!=null) "چند مخاطب با این نام دارم. نام کامل یا شماره را بنویس." else null
@@ -45,7 +46,7 @@ internal fun localAccessIssue(app:JarvisApplication):String? = when {
 internal fun localArchiveReady(app:JarvisApplication):Boolean =
     localAccessIssue(app)==null && Imports.prefs(app).getBoolean("ready",false)
 
-internal suspend fun JarvisApplication.localAnswer(text:String):String?=withContext(Dispatchers.IO) {
+internal suspend fun JarvisApplication.localAnswer(text:String,selectedPeer:String?=null):String?=withContext(Dispatchers.IO) {
     val q=normalized(text)
     val status=q.contains("دسترسی") || q.contains("مجوز")
     if(!status && !lastMessage.containsMatchIn(q)) return@withContext null
@@ -57,7 +58,7 @@ internal suspend fun JarvisApplication.localAnswer(text:String):String?=withCont
     if(!prefs.getBoolean("ready",false)) return@withContext Imports.progress.value.ifBlank {"از بخش پیامک «تحلیل و دریافت تمام پیامک‌ها» را بزن."}
     if(status) return@withContext "آرشیو روی گوشی آماده است. ${index.count()} پیام در حافظه دارم. نام مخاطب را بگو."
     if(dateRangeSafe(q) || topic(q).isNotEmpty()) return@withContext null
-    val answer=index.lastFor(q)
+    val answer=index.lastFor(q,selectedPeer)
     if(!permitted()) return@withContext "دسترسی به پیامک بسته شد."
     answer
 }

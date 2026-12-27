@@ -212,7 +212,7 @@ fun ApiManagerScreen(viewModel: JarvisViewModel) {
                     )
                     Spacer(modifier = Modifier.width(10.dp))
                     Text(
-                        text = "JARVIS از کلیدهای DeepSeek (مدل deepseek-flash) و Gemini پشتیبانی می‌کند. در صورت پر شدن محدودیت (۴۲۹) یا بروز هرگونه اختلال در اتصال، سیستم بلافاصله به کلید بعدی سوئیچ می‌کند.",
+                        text = "کلیدهای Gemini به ترتیب اولویت برای مدل انتخاب‌شده استفاده می‌شوند.",
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurface,
                         lineHeight = 18.sp
@@ -465,7 +465,7 @@ fun AddApiKeyDialog(
     var name by remember { mutableStateOf("") }
     var key by remember { mutableStateOf("") }
     var priority by remember { mutableStateOf("1") }
-    var provider by remember { mutableStateOf("AUTO") }
+    val provider = "GEMINI"
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -474,18 +474,9 @@ fun AddApiKeyDialog(
             Column {
                 OutlinedTextField(
                     value = key,
-                    onValueChange = {
-                        key = it
-                        if (it.startsWith("sk-")) {
-                            provider = "DEEPSEEK"
-                            if (name.isBlank()) name = "کلید DeepSeek"
-                        } else if (it.startsWith("AIza")) {
-                            provider = "GEMINI"
-                            if (name.isBlank()) name = "کلید Gemini"
-                        }
-                    },
-                    label = { Text("کلید API (DeepSeek: sk-... یا Gemini: AIza...)") },
-                    placeholder = { Text("sk-d0833... یا AIzaSy...") },
+                    onValueChange = { key = it },
+                    label = { Text("کلید Gemini API") },
+                    placeholder = { Text("AIza…") },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(10.dp),
                     singleLine = true
@@ -515,80 +506,6 @@ fun AddApiKeyDialog(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        val isOpenAiSelected = provider == "OPENAI" || (provider == "AUTO" && key.startsWith("sk-proj-"))
-                        OutlinedButton(
-                            onClick = { provider = "OPENAI" },
-                            shape = RoundedCornerShape(8.dp),
-                            border = BorderStroke(1.dp, if (isOpenAiSelected) Color(0xFF10A37F) else MaterialTheme.colorScheme.outline),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text(
-                                text = "ChatGPT (OpenAI)",
-                                fontSize = 10.sp,
-                                fontWeight = if (isOpenAiSelected) FontWeight.Bold else FontWeight.Normal,
-                                color = if (isOpenAiSelected) Color(0xFF10A37F) else MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-
-                        val isAimlSelected = provider == "AIML" || (provider == "AUTO" && key.length == 32 && !key.startsWith("sk-"))
-                        OutlinedButton(
-                            onClick = { provider = "AIML" },
-                            shape = RoundedCornerShape(8.dp),
-                            border = BorderStroke(1.dp, if (isAimlSelected) Color(0xFF9C27B0) else MaterialTheme.colorScheme.outline),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text(
-                                text = "AIML API",
-                                fontSize = 10.sp,
-                                fontWeight = if (isAimlSelected) FontWeight.Bold else FontWeight.Normal,
-                                color = if (isAimlSelected) Color(0xFF9C27B0) else MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        val isGeminiSelected = provider == "GEMINI" || (provider == "AUTO" && key.startsWith("AIza"))
-                        OutlinedButton(
-                            onClick = { provider = "GEMINI" },
-                            shape = RoundedCornerShape(8.dp),
-                            border = BorderStroke(1.dp, if (isGeminiSelected) Color(0xFF4285F4) else MaterialTheme.colorScheme.outline),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text(
-                                text = "Google Gemini",
-                                fontSize = 10.sp,
-                                fontWeight = if (isGeminiSelected) FontWeight.Bold else FontWeight.Normal,
-                                color = if (isGeminiSelected) Color(0xFF4285F4) else MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-
-                        val isDeepSeekSelected = provider == "DEEPSEEK" || (provider == "AUTO" && key.startsWith("sk-") && !key.startsWith("sk-proj-"))
-                        OutlinedButton(
-                            onClick = { provider = "DEEPSEEK" },
-                            shape = RoundedCornerShape(8.dp),
-                            border = BorderStroke(1.dp, if (isDeepSeekSelected) JarvisAccent else MaterialTheme.colorScheme.outline),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text(
-                                text = "DeepSeek",
-                                fontSize = 10.sp,
-                                fontWeight = if (isDeepSeekSelected) FontWeight.Bold else FontWeight.Normal,
-                                color = if (isDeepSeekSelected) JarvisAccent else MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-                    }
-                }
             }
         },
         confirmButton = {

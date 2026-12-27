@@ -23,6 +23,7 @@ internal fun startDay(offset:Int=0):Long=Calendar.getInstance().apply {
 }.timeInMillis
 
 internal class Index(c:Context,name:String="personal-sms.db"):SQLiteOpenHelper(c,name,null,5) {
+    val contactDialog=ContactDialog(c.getSharedPreferences("$name-dialog",Context.MODE_PRIVATE))
     @Volatile var page:SearchPage?=null
     init { setWriteAheadLoggingEnabled(true) }
     override fun onUpgrade(db:SQLiteDatabase,old:Int,new:Int) {
@@ -52,6 +53,7 @@ internal class Index(c:Context,name:String="personal-sms.db"):SQLiteOpenHelper(c
     fun pending()=readableDatabase.compileStatement("SELECT EXISTS(SELECT 1 FROM dirty)").use { it.simpleQueryForLong()!=0L }
     fun count()=readableDatabase.compileStatement("SELECT count(*) FROM msg").use { it.simpleQueryForLong() }
     fun clear() {
+        contactDialog.set(null)
         page=null
         val db=writableDatabase
         db.beginTransactionNonExclusive()
@@ -163,27 +165,7 @@ internal class Index(c:Context,name:String="personal-sms.db"):SQLiteOpenHelper(c
         }
         return result
     }
-    fun matchingPeople(name:String):List<String> {
-        if(name.isBlank()) return emptyList()
-        val results=mutableListOf<String>()
-        val alias=normalized(name)
-        readableDatabase.rawQuery("SELECT DISTINCT peer FROM aliases WHERE alias=? OR peer=? LIMIT 8",arrayOf(alias,dial(name))).use { c ->
-            while(c.moveToNext()) results.add(c.getString(0))
-        }
-        if(results.isNotEmpty()) return results
-        val tokens=Regex("[\\p{L}\\p{N}]+").findAll(alias).map {it.value}.filter {it.length>=2}.toList()
-        if(tokens.isNotEmpty()) {
-            val where=tokens.joinToString(" OR ") {"instr(alias,?)>0"}
-            readableDatabase.rawQuery("SELECT DISTINCT peer FROM aliases WHERE $where LIMIT 8",tokens.toTypedArray()).use { c ->
-                while(c.moveToNext()) {val p=c.getString(0);if(p !in results) results.add(p)}
-            }
-        }
-        val digits=dial(name).filter(Char::isDigit)
-        if(digits.length>=4) readableDatabase.rawQuery("SELECT DISTINCT peer FROM aliases WHERE instr(peer,?)>0 LIMIT 8",arrayOf(digits)).use { c ->
-            while(c.moveToNext()) {val p=c.getString(0);if(p !in results) results.add(p)}
-        }
-        return results
-    }
+    fun matchingPeople(name:String):List<String> = directory().matchContacts(name,selecting=true,allowPrefix=true).map { it.contact.peer }
     private fun conditions(f:Filter):Pair<String,List<String>> {
         val args=mutableListOf<String>()
         val tests=mutableListOf<String>()
