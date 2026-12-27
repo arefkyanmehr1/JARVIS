@@ -77,6 +77,28 @@ class ArchiveChatTest {
         shadowOf(app).denyPermissions(Manifest.permission.READ_SMS)
         assertTrue(ask("دیروز مکالمه من و سارا درمورد چی بود؟").contains("مجوز"))
     }
+    @Test fun twoYearsAgoWithAliasAndNextPage() {
+        val app=ApplicationProvider.getApplicationContext<JarvisApplication>()
+        shadowOf(app).grantPermissions(Manifest.permission.READ_SMS)
+        val phone="09126665555"
+        val names=mapOf(phone to "شرکت")
+        val t=dateRange("دو سال پیش")!!.first+60000
+        app.index.append((1..80).map { Row(it.toLong(),phone,if(it==1)"سلام من سارا هستم" else "واریز مبلغ $it",t+it,false) },names)
+        app.index.analyze(names)
+        app.index.decide(app.index.suggestions().single(),true)
+        Imports.prefs(app).edit().putBoolean("ready",true).commit()
+        app.getSharedPreferences("voice",0).edit().putBoolean("searchSms",false).commit()
+        fun ask(q:String)=runBlocking { (app.converse(q) as AiResult.Success).text }
+        val answer=ask("دو سال پیش سارا بهم چی گفته")
+        assertTrue(answer,answer.contains("واریز مبلغ 80"))
+        assertTrue(answer,answer.contains("مالی 79"))
+        val next=ask("ادامه پیام‌ها")
+        assertTrue(next,next.contains("واریز مبلغ 48"))
+        assertFalse(next.contains("واریز مبلغ 80"))
+        app.index.append(listOf(Row(81,"09121111112","متن خصوصی",t,false)),mapOf("09121111112" to "علی احمدی"))
+        app.index.append(listOf(Row(82,"09121111113","خصوصی",t,false)),mapOf("09121111113" to "علی رضاییان"))
+        assertTrue(ask("آخرین پیام علی چی بود").contains("چند مخاطب"))
+    }
     @Test fun evidenceDateAndPaging() {
         val app=ApplicationProvider.getApplicationContext<JarvisApplication>()
         val db=Index(app,"new.db")

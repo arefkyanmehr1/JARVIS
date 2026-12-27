@@ -47,7 +47,7 @@ internal object Topics {
                     sent+=rows.getInt(2)
                     val text=rows.getString(1)
                     if(blocked.containsMatchIn(text))continue
-                    if(peer.any(Char::isDigit)) identityHint(text,rows.getInt(2)==1)?.let { alias ->
+                    if(peer.length>=10 && peer.all(Char::isDigit)) identityHint(text,rows.getInt(2)==1)?.let { alias ->
                         db.execSQL("INSERT OR IGNORE INTO evidence VALUES(?,?,?,?)",arrayOf(peer,alias,rows.getLong(3),rows.getInt(2)))
                     }
                     for(term in terms.findAll(text).map {normalized(it.value)}.distinct()) {

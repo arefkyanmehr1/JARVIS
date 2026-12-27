@@ -26,8 +26,8 @@ internal class Index(c:Context,name:String="personal-sms.db"):SQLiteOpenHelper(c
     @Volatile var page:SearchPage?=null
     init { setWriteAheadLoggingEnabled(true) }
     override fun onUpgrade(db:SQLiteDatabase,old:Int,new:Int) {
-        if(old<4) profileSchema(db)
         if(old<2) Topics.schema(db)
+        if(old<4) profileSchema(db)
         if(old<3) {
             db.execSQL("CREATE TABLE IF NOT EXISTS aliases(peer TEXT NOT NULL,alias TEXT NOT NULL,PRIMARY KEY(peer,alias))")
             db.execSQL("INSERT OR IGNORE INTO aliases SELECT peer,alias FROM people")
@@ -203,6 +203,29 @@ internal class Index(c:Context,name:String="personal-sms.db"):SQLiteOpenHelper(c
         }
         val where=if(tests.isEmpty()) "" else " WHERE "+tests.joinToString(" AND ")
         return where to args
+    }
+    fun digest(f:Filter):String {
+        val (where,args)=conditions(f)
+        val periods=sortedMapOf<Int,PeriodSummary>()
+        val c=android.icu.util.Calendar.getInstance(android.icu.util.ULocale("fa_IR@calendar=persian"))
+        readableDatabase.rawQuery("SELECT ts,sent,body FROM msg m $where ORDER BY ts DESC",args.toTypedArray()).use { rows ->
+            while(rows.moveToNext()) {
+                val body=rows.getString(2)
+                if(blocked.containsMatchIn(body)) continue
+                c.timeInMillis=rows.getLong(0)
+                val code=c.get(java.util.Calendar.YEAR)*100+c.get(java.util.Calendar.MONTH)+1
+                periods.getOrPut(code){PeriodSummary()}.add(body,rows.getInt(1)==1)
+            }
+        }
+        val grouped=if(periods.size<=36) periods else {
+            val years=sortedMapOf<Int,PeriodSummary>()
+            for((k,v) in periods) years.getOrPut(k/100){PeriodSummary()}.merge(v)
+            years
+        }
+        return "خلاصهٔ آماری کل بازه، بدون پیام‌های حساس • "+periods.values.sumOf {it.total}+" پیام\n"+
+            grouped.entries.joinToString("\n") { (k,v) ->
+                (if(k<10000) k.toString() else (k/100).toString()+"/"+(k%100))+" • "+v.describe()
+            }
     }
     fun timeline(f:Filter):List<Pair<String,Int>> {
         val (where,args)=conditions(f)

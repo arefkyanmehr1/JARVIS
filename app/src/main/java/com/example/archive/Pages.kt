@@ -63,3 +63,29 @@ internal fun Index.readPage(f:Filter,start:Int,size:Int):Slice {
         if(batch.size<128) return Slice(rows,offset,false)
     }
 }
+
+private val eventWords=mapOf(
+    "مالی" to Regex("واریز|قرض|بدهی|طلبکار|تومان|تومن|پرداخت|ریال|کارت به کارت"),
+    "قرار" to Regex("قرار |جلسه|ملاقات|وقت دکتر|رزرو"),
+    "سفر" to Regex("سفر|بلیت|بلیط|پرواز|هتل|قطار"),
+    "خودرو" to Regex("ماشین|خودرو|مکانیک|تعمیرگاه"),
+    "اختلاف" to Regex("دعوا|ناراحت|قهر|دلخور|معذرت|ببخشید"),
+    "کار" to Regex("قرارداد|پروژه|شرکت|حقوق|استخدام")
+)
+internal class PeriodSummary {
+    var total=0
+    var sent=0
+    private val categories=mutableMapOf<String,Int>()
+    fun add(text:String,outgoing:Boolean) {
+        total++
+        if(outgoing) sent++
+        for((name,pattern) in eventWords) if(pattern.containsMatchIn(text)) categories[name]=(categories[name] ?: 0)+1
+    }
+    fun merge(other:PeriodSummary) {
+        total+=other.total
+        sent+=other.sent
+        for((name,n) in other.categories) categories[name]=(categories[name] ?: 0)+n
+    }
+    fun describe()="ارسال $sent، دریافت "+(total-sent)+" • نشانه‌های متنی: "+
+        categories.entries.sortedByDescending {it.value}.joinToString("، ") {it.key+" "+it.value}.ifBlank {"—"}
+}

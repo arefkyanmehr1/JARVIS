@@ -56,10 +56,10 @@ internal suspend fun JarvisApplication.localAnswer(text:String):String?=withCont
     val prefs=Imports.prefs(this@localAnswer)
     if(!prefs.getBoolean("ready",false)) return@withContext Imports.progress.value.ifBlank {"از بخش پیامک «تحلیل و دریافت تمام پیامک‌ها» را بزن."}
     if(status) return@withContext "آرشیو روی گوشی آماده است. ${index.count()} پیام در حافظه دارم. نام مخاطب را بگو."
+    if(dateRangeSafe(q) || topic(q).isNotEmpty()) return@withContext null
     val answer=index.lastFor(q)
     if(!permitted()) return@withContext "دسترسی به پیامک بسته شد."
-    answer ?: if(!getSharedPreferences("voice",0).getBoolean("searchSms",false))
-        "نام دقیق مخاطب را همراه «آخرین پیام» بنویس. برای تحلیل آنلاین، جست‌وجو با چت و Live 1 را در بخش پیامک فعال کن." else null
+    answer
 }
 
 private val retry=Regex("""(الان چی|حالا چی|دوباره چک کن|(?:الان |حالا )?(?:دسترسی|مجوز)(?: رو)? دادم|دوباره بررسی کن)[؟?!. ]*""")
@@ -68,5 +68,7 @@ internal fun smsTurn(text:String,previousUsers:List<String>):String {
     val previous=previousUsers.firstOrNull { !retry.matches(normalized(it)) } ?: return text
     return if(smsIntent(previous)) previous else text
 }
-internal val recallIntent=Regex("پیام|پيام|اس ام اس|مسیج|sms|آرشیو|ارشیو|مکالمه|گفتگو|گفت و گو|صحبت کرد|حرف زد|چی گفت|گفته|چی نوشت|دعوام|ناراحت شد|پول گرفت|خرید|بدهی|طلبم|قرار داشت|قبلش|بعدش|ادامه پیام|قدیمی تر|سال پیش|سال قبل|ماه پیش|درباره ماشین|کی بود که|کی بودم|برام فرستاد|چت|شماره.*(پیدا|گم)|(پیدا|گم).*شماره|بگرد|پیدا کن",RegexOption.IGNORE_CASE)
+internal val recallIntent=Regex("پیام|پيام|اس ام اس|مسیج|sms|آرشیو|ارشیو|مکالمه|گفتگو|گفت و گو|صحبت کرد|حرف زد|چی گفت|بهم گفته|چی نوشت|دعوام شد|ازم ناراحت شد|ازم پول گرفت|ماشینمو خرید|طلبم|قرار داشتیم|ادامه پیام|قدیمی تر|کی بود که|برام فرستاد|چت|شماره.*(پیدا|گم)|(پیدا|گم).*شماره|بگرد|پیدا کن",RegexOption.IGNORE_CASE)
 internal fun smsIntent(text:String)=archiveQuestion(text) || Regex("آخرین پیام|اخرین پیام|پیام آخر|پیامک آخر|پیامم به|پیامک هام|پیام های|آخرین مکالمه|پیام هایم|پیامک های|پیامام|پیام هام|پیامک از|پیام از|پیامک.*دسترسی|دسترسی.*پیام|پارسال این موقع.*پیام|آخرین گفتگو|آخرین گفت و گو|مکالمه من و|گفتگو من و|دیروز.*(مکالمه|گفتگو|پیام)|(مکالمه|گفتگو|پیام).*دیروز|فلان روز.*(مکالمه|گفتگو|پیام)").containsMatchIn(normalized(text))
+
+private fun dateRangeSafe(q:String)=runCatching {dateRange(q)!=null}.getOrDefault(true)
