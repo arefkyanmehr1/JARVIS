@@ -38,6 +38,7 @@ class ToolArchiveTest {
 
         val found=JSONObject(runBlocking { app.runArchiveTool("search_messages",JSONObject()
             .put("person","سارا").put("from","دو سال پیش").put("word","ماشین")) })
+        println("TOOLRESULT=$found")
         assertEquals("found: $found", "ok",found.optString("status"))
         assertTrue(found.optString("identity_hint").contains("سارا"))
         assertEquals(1,found.optInt("shown"))
