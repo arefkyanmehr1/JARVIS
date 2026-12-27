@@ -98,7 +98,7 @@ class ToolChatEngine(
                         }
                         if (turn.provider == "GEMINI") {
                             geminiContents.add(GeminiContent(role = "model",
-                                parts = turn.calls.mapNotNull { c -> c.function?.let { GeminiPart(functionCall = GeminiFunctionCall(it.name, runCatching { JSONObject(it.arguments.orEmpty()).toMap() }.getOrDefault(emptyMap()))) } }))
+                                parts = turn.calls.mapNotNull { c -> c.function?.let { GeminiPart(functionCall = GeminiFunctionCall(it.name, runCatching { JSONObject(it.arguments.orEmpty()).toMap() }.getOrDefault(emptyMap<String, Any>()))) } }))
                             geminiContents.add(GeminiContent(role = "user",
                                 parts = responses.map { (n, r) -> GeminiPart(functionResponse = GeminiFunctionResponse(n, mapOf("result" to r))) }))
                         } else {

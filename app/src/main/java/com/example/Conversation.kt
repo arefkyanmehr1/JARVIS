@@ -4,7 +4,7 @@ import com.example.archive.*
 import com.example.data.repository.AiResult
 import com.example.data.repository.ToolChatEngine
 import kotlinx.coroutines.*
-import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.util.Date
 
 private val turns = Mutex()

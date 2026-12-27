@@ -4,6 +4,8 @@ import android.app.KeyguardManager
 import com.example.JarvisApplication
 import com.example.archive.ArchiveTools
 import com.example.archive.runArchiveTool
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.json.JSONArray
 import org.json.JSONObject
@@ -31,7 +33,7 @@ internal class VoiceSms(val app: JarvisApplication) {
                 val name = call.optString("name")
                 require(ArchiveTools.specs.any { it.name == name }) { "ابزار ناشناخته" }
                 val args = call.optJSONObject("args") ?: JSONObject()
-                val output = JSONObject(runArchiveTool(name, args))
+                val output = JSONObject(withContext(Dispatchers.IO) { app.runArchiveTool(name, args) })
                 if (output.optString("status") == "ok" && output.has("messages")) {
                     latest.value = output.optJSONArray("messages")?.let { arr ->
                         (0 until arr.length()).mapNotNull { arr.optJSONObject(it)?.optString("body") }

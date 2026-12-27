@@ -312,7 +312,7 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
                             status = "SENT"
                         )
                     )
-                    com.example.archive.archiveLiveSms(app, destination, text, sentAt, true)
+                    withContext(Dispatchers.IO) { com.example.archive.archiveLiveSms(app, destination, text, sentAt, true) }
                     logRepo.log("SMS", "پیامک دستی ارسال شد", "به $destination: $text", "SUCCESS", destination)
                     onComplete(true, "پیامک با موفقیت ارسال شد.")
                 }

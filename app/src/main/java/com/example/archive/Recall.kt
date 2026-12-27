@@ -42,7 +42,7 @@ internal fun JarvisApplication.lookup(filter:Filter,cap:Int=64):List<Hit> {
 private val persianMonths=listOf("فروردین","اردیبهشت","خرداد","تیر","مرداد","شهریور","مهر","آبان","آذر","دی","بهمن","اسفند")
 private val numberWords=mapOf("یک" to 1,"یکی" to 1,"دو" to 2,"سه" to 3,"چهار" to 4,"پنج" to 5,"شش" to 6,"هفت" to 7,"هشت" to 8,"نه" to 9,"ده" to 10,"یازده" to 11,"دوازده" to 12)
 private fun wordCount(s:String):Int?=s.toIntOrNull() ?: numberWords[s]
-private fun persianStamp(year:Int,month0:Int,day:Int=1):Long {
+internal fun persianStamp(year:Int,month0:Int,day:Int=1):Long {
     val c=android.icu.util.Calendar.getInstance(android.icu.util.ULocale("fa_IR@calendar=persian"))
     c.isLenient=false;c.clear();c.set(year,month0,day,0,0,0)
     return c.timeInMillis
