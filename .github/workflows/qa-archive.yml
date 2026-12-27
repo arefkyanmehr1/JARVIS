@@ -1,0 +1,37 @@
+name: Signed archive upgrade
+on:
+  push:
+    branches: [qa/release-301-upgrade]
+permissions:
+  contents: read
+jobs:
+  upgrade:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.3.1'
+      - name: Build fixture
+        env:
+          SIGNING_B64: ${{ secrets.KEYSTORE_B64 }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "$SIGNING_B64" | base64 -d > debug.keystore
+          gradle assembleDebugAndroidTest --no-daemon
+          gh release download v3.0.0 -p '*.apk'
+          for i in $(seq 1 30); do gh release download v3.0.1 -p '*.apk' && break; sleep 10; done
+          test -s JARVIS-v3.0.1.apk
+          sudo chmod 666 /dev/kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          arch: x86_64
+          target: google_apis
+          emulator-boot-timeout: 600
+          script: bash .github/qa-archive.sh
