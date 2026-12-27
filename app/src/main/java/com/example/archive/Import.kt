@@ -72,17 +72,19 @@ class SmsImport(c:Context,p:WorkerParameters):CoroutineWorker(c,p) {
             val before=db.count()
             var partial=false
             val scan=prefs.getLong("rescan",-1L)
+            val fullScan=scan>=0 || System.currentTimeMillis()-prefs.getLong("lastFull",0L)>604800000L
+            val minId=if(scan>=0) 0L else if(fullScan) 0L else db.lastId()
             val cursor=resolver.query(Telephony.Sms.CONTENT_URI,arrayOf("_id","address","body","date","type"),
-                "type IN (1,2) AND _id>?",arrayOf((if(scan>=0)scan else db.lastId()).toString()),"_id ASC") ?: error("null cursor")
+                "type IN (1,2) AND _id>?",arrayOf(minId.toString()),"_id ASC") ?: error("null cursor")
             cursor.use {
-                val base=if(scan>=0)0L else before
-                val total=base+cursor.count
+                val base=if(fullScan)0L else before
+                val total=(base+cursor.count).coerceAtLeast(1)
                 while(cursor.moveToNext()) {
                     ensureActive()
                     batch.add(Row(cursor.getLong(0),dial(cursor.getString(1) ?: "ناشناس"),
                         cursor.getString(2).orEmpty(),cursor.getLong(3),cursor.getInt(4)==2))
                     if(batch.size>=400) {
-                        db.append(batch,primary,scan>=0)
+                        db.append(batch,primary,true)
                         batch.clear()
                         if(scan>=0) prefs.edit().putLong("rescan",cursor.getLong(0)).apply()
                         val done=base+cursor.position+1
@@ -91,7 +93,7 @@ class SmsImport(c:Context,p:WorkerParameters):CoroutineWorker(c,p) {
                     }
                 }
                 ensureActive()
-                db.append(batch,primary,scan>=0)
+                db.append(batch,primary,true)
             }
             if(partial) {Imports.queue(app,true);return@withContext ListenableWorker.Result.success()}
             if(db.pending() || db.count()!=before || !prefs.getBoolean("ready",false) || prefs.getLong("last",0L)!=db.lastId() ||
@@ -100,7 +102,7 @@ class SmsImport(c:Context,p:WorkerParameters):CoroutineWorker(c,p) {
                 db.analyze(primary)
                 prefs.edit().putBoolean("ready",true).putLong("last",db.lastId()).putLong("refresh",System.currentTimeMillis()).apply()
             }
-            prefs.edit().remove("rescan").apply()
+            prefs.edit().remove("rescan").putLong("lastFull",System.currentTimeMillis()).apply()
             val status="${db.count()} پیام • آرشیو به‌روز شد"
             prefs.edit().putString("status",status).apply()
             Imports.progress.value=status

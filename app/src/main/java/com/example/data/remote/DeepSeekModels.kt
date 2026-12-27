@@ -9,13 +9,44 @@ data class DeepSeekRequest(
     @Json(name = "messages") val messages: List<DeepSeekMessage>,
     @Json(name = "temperature") val temperature: Float = 0.7f,
     @Json(name = "max_tokens") val maxTokens: Int = 400,
-    @Json(name = "stream") val stream: Boolean = false
+    @Json(name = "stream") val stream: Boolean = false,
+    @Json(name = "tools") val tools: List<DeepSeekTool>? = null,
+    @Json(name = "tool_choice") val toolChoice: String? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class DeepSeekTool(
+    @Json(name = "type") val type: String = "function",
+    @Json(name = "function") val function: DeepSeekFunction
+)
+
+@JsonClass(generateAdapter = true)
+data class DeepSeekFunction(
+    @Json(name = "name") val name: String,
+    @Json(name = "description") val description: String,
+    @Json(name = "parameters") val parameters: Map<String, Any>
 )
 
 @JsonClass(generateAdapter = true)
 data class DeepSeekMessage(
-    @Json(name = "role") val role: String, // "system", "user", "assistant"
-    @Json(name = "content") val content: String
+    @Json(name = "role") val role: String, // "system", "user", "assistant", "tool"
+    @Json(name = "content") val content: String? = null,
+    @Json(name = "tool_calls") val toolCalls: List<DeepSeekToolCall>? = null,
+    @Json(name = "tool_call_id") val toolCallId: String? = null,
+    @Json(name = "name") val name: String? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class DeepSeekToolCall(
+    @Json(name = "id") val id: String? = null,
+    @Json(name = "type") val type: String? = "function",
+    @Json(name = "function") val function: DeepSeekFunctionCall? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class DeepSeekFunctionCall(
+    @Json(name = "name") val name: String? = null,
+    @Json(name = "arguments") val arguments: String? = null
 )
 
 @JsonClass(generateAdapter = true)

@@ -1,6 +1,7 @@
 package com.example.service
 
 import android.content.Context
+import com.example.archive.archiveLiveSms
 import com.example.data.local.AppDatabase
 import com.example.data.local.entity.SmsMessageEntity
 import com.example.data.repository.AiRepository
@@ -116,6 +117,7 @@ class JarvisProcessor(
         )
 
         } finally { incomingLock.unlock() }
+        (context.applicationContext as? com.example.JarvisApplication)?.archiveLiveSms(sender, messageBody, receivedAt, false)
         logRepo.log(
             type = "SMS",
             title = "پیامک دریافت شد",
@@ -414,17 +416,19 @@ class JarvisProcessor(
             is SmsSendResult.Failure -> "FAILED"
         }
 
+        val sentAt = System.currentTimeMillis()
         smsRepo.insertMessage(
             SmsMessageEntity(
                 address = recipient,
                 body = replyText,
-                timestamp = System.currentTimeMillis(),
+                timestamp = sentAt,
                 direction = "OUTGOING",
                 isAiReply = isAi,
                 status = status,
                 ruleAppliedName = ruleName
             )
         )
+        (context.applicationContext as? com.example.JarvisApplication)?.archiveLiveSms(recipient, replyText, sentAt, true)
 
         if (sendResult is SmsSendResult.Success) {
             val keyInfo = keyName?.let { " با کلید $it" } ?: ""

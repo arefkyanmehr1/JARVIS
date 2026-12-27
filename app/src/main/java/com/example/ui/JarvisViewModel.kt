@@ -302,15 +302,17 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
             val result = smsSender.sendSms(destination, text)
             when (result) {
                 is com.example.service.SmsSendResult.Success -> {
+                    val sentAt = System.currentTimeMillis()
                     smsRepo.insertMessage(
                         SmsMessageEntity(
                             address = destination,
                             body = text,
-                            timestamp = System.currentTimeMillis(),
+                            timestamp = sentAt,
                             direction = "OUTGOING",
                             status = "SENT"
                         )
                     )
+                    com.example.archive.archiveLiveSms(app, destination, text, sentAt, true)
                     logRepo.log("SMS", "پیامک دستی ارسال شد", "به $destination: $text", "SUCCESS", destination)
                     onComplete(true, "پیامک با موفقیت ارسال شد.")
                 }

@@ -20,6 +20,7 @@ internal object Topics {
         db.execSQL("DELETE FROM evidence WHERE peer IN (SELECT peer FROM dirty)")
         db.execSQL("DELETE FROM daily WHERE peer IN (SELECT peer FROM dirty)")
         db.execSQL("DELETE FROM insights WHERE peer IN (SELECT peer FROM dirty)")
+        db.execSQL("DELETE FROM events WHERE peer IN (SELECT peer FROM dirty)")
         val daily=HashMap<String,Int>()
         var day=""
         fun saveDay(peer:String?) {
@@ -47,9 +48,14 @@ internal object Topics {
                     sent+=rows.getInt(2)
                     val text=rows.getString(1)
                     if(blocked.containsMatchIn(text))continue
-                    if(peer.length>=10 && peer.all(Char::isDigit)) identityHint(text,rows.getInt(2)==1)?.let { alias ->
-                        db.execSQL("INSERT OR IGNORE INTO evidence VALUES(?,?,?,?)",arrayOf(peer,alias,rows.getLong(3),rows.getInt(2)))
+                    val mid=rows.getLong(3)
+                    if(peer.length>=7 && peer.count(Char::isDigit)>=7) {
+                        identityHints(text,rows.getInt(2)==1).firstOrNull()?.let { (alias,weight) ->
+                            db.execSQL("INSERT OR REPLACE INTO evidence VALUES(?,?,?,?,?)",arrayOf(peer,alias,mid,rows.getInt(2),weight))
+                        }
                     }
+                    for((category,pattern) in eventWords) if(pattern.containsMatchIn(text))
+                        db.execSQL("INSERT OR IGNORE INTO events VALUES(?,?,?,?)",arrayOf(peer,mid,nextDay.orEmpty(),category))
                     for(term in terms.findAll(text).map {normalized(it.value)}.distinct()) {
                         if(term in common) continue
                         if(daily.size<512 || term in daily) daily[term]=(daily[term] ?: 0)+1

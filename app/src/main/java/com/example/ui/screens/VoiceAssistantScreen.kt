@@ -107,9 +107,10 @@ fun VoiceAssistantScreen(vm:com.example.ui.JarvisViewModel,agenda:()->Unit) {
     var sms by remember(archiveRevision, archiveStatus) {mutableStateOf(prefs.getBoolean("searchSms",false))}
     val autoReply by vm.isAutoReplyEnabled.collectAsState()
     val keys by vm.allApiKeys.collectAsState()
-    val allowSearch=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        sms=it[Manifest.permission.READ_SMS]==true
-        prefs.edit().putBoolean("searchSms",sms).apply()
+    val allowSearch=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
+        val granted=grants[Manifest.permission.READ_SMS]==true
+        if(!granted) notice="مجوز خواندن پیامک داده نشد؛ آرشیو محلی در دسترس نیست"
+        else notice="مجوز خواندن پیامک فعال است. ارسال پیامها به مدل آنلاین فقط با کلید جداگانهٔ زیر روشن میشود"
     }
     val colors=MaterialTheme.colorScheme
     val pale=colors.onSurfaceVariant

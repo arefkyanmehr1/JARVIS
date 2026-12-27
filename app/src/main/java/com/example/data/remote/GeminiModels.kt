@@ -7,7 +7,20 @@ import com.squareup.moshi.JsonClass
 data class GeminiRequest(
     @Json(name = "contents") val contents: List<GeminiContent>,
     @Json(name = "systemInstruction") val systemInstruction: GeminiContent? = null,
-    @Json(name = "generationConfig") val generationConfig: GeminiConfig? = null
+    @Json(name = "generationConfig") val generationConfig: GeminiConfig? = null,
+    @Json(name = "tools") val tools: List<GeminiTool>? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class GeminiTool(
+    @Json(name = "functionDeclarations") val functionDeclarations: List<GeminiFunctionDeclaration>
+)
+
+@JsonClass(generateAdapter = true)
+data class GeminiFunctionDeclaration(
+    @Json(name = "name") val name: String,
+    @Json(name = "description") val description: String,
+    @Json(name = "parameters") val parameters: Map<String, Any>
 )
 
 @JsonClass(generateAdapter = true)
@@ -18,7 +31,21 @@ data class GeminiContent(
 
 @JsonClass(generateAdapter = true)
 data class GeminiPart(
-    @Json(name = "text") val text: String
+    @Json(name = "text") val text: String? = null,
+    @Json(name = "functionCall") val functionCall: GeminiFunctionCall? = null,
+    @Json(name = "functionResponse") val functionResponse: GeminiFunctionResponse? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class GeminiFunctionCall(
+    @Json(name = "name") val name: String? = null,
+    @Json(name = "args") val args: Map<String, Any>? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class GeminiFunctionResponse(
+    @Json(name = "name") val name: String? = null,
+    @Json(name = "response") val response: Map<String, Any>? = null
 )
 
 @JsonClass(generateAdapter = true)

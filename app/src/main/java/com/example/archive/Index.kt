@@ -22,16 +22,17 @@ internal fun startDay(offset:Int=0):Long=Calendar.getInstance().apply {
     set(Calendar.HOUR_OF_DAY,0);set(Calendar.MINUTE,0);set(Calendar.SECOND,0);set(Calendar.MILLISECOND,0);add(Calendar.DATE,offset)
 }.timeInMillis
 
-internal class Index(c:Context,name:String="personal-sms.db"):SQLiteOpenHelper(c,name,null,4) {
+internal class Index(c:Context,name:String="personal-sms.db"):SQLiteOpenHelper(c,name,null,5) {
     @Volatile var page:SearchPage?=null
     init { setWriteAheadLoggingEnabled(true) }
     override fun onUpgrade(db:SQLiteDatabase,old:Int,new:Int) {
         if(old<2) Topics.schema(db)
-        if(old<4) profileSchema(db)
         if(old<3) {
             db.execSQL("CREATE TABLE IF NOT EXISTS aliases(peer TEXT NOT NULL,alias TEXT NOT NULL,PRIMARY KEY(peer,alias))")
             db.execSQL("INSERT OR IGNORE INTO aliases SELECT peer,alias FROM people")
         }
+        if(old<4) profileSchema(db)
+        if(old<5) sessionSchema(db)
     }
     override fun onCreate(db:SQLiteDatabase) {
         db.execSQL("CREATE TABLE people(peer TEXT PRIMARY KEY,label TEXT NOT NULL,alias TEXT NOT NULL)")
@@ -45,6 +46,7 @@ internal class Index(c:Context,name:String="personal-sms.db"):SQLiteOpenHelper(c
         db.execSQL("INSERT INTO marker VALUES(0)")
         Topics.schema(db)
         profileSchema(db)
+        sessionSchema(db)
     }
     fun lastId()=readableDatabase.compileStatement("SELECT id FROM marker").use { it.simpleQueryForLong() }
     fun pending()=readableDatabase.compileStatement("SELECT EXISTS(SELECT 1 FROM dirty)").use { it.simpleQueryForLong()!=0L }
@@ -54,7 +56,7 @@ internal class Index(c:Context,name:String="personal-sms.db"):SQLiteOpenHelper(c
         val db=writableDatabase
         db.beginTransactionNonExclusive()
         try {
-            for(t in listOf("msg","terms","days","people","aliases","dirty","insights","evidence","decisions","daily")) db.execSQL("DELETE FROM $t")
+            for(t in listOf("msg","terms","days","people","aliases","dirty","insights","evidence","decisions","daily","sessions","events")) db.execSQL("DELETE FROM $t")
             db.execSQL("UPDATE marker SET id=0")
             db.setTransactionSuccessful()
         } finally {db.endTransaction()}
@@ -140,11 +142,14 @@ internal class Index(c:Context,name:String="personal-sms.db"):SQLiteOpenHelper(c
         if(from!=null) {sql+=" AND d.day>=?";args+=fmt.format(Date(from))}
         if(until!=null) {sql+=" AND d.day<=?";args+=fmt.format(Date(until-1))}
         sql+=" ORDER BY d.day DESC LIMIT 60"
+        val greg=SimpleDateFormat("yyyyMMdd",Locale.US)
+        val solar=android.icu.text.SimpleDateFormat("yyyy/MM/dd",android.icu.util.ULocale("fa_IR@calendar=persian"))
         return readableDatabase.rawQuery(sql,args.toTypedArray()).use { c ->
             val out=StringBuilder()
             while(c.moveToNext()) {
                 val hints=c.getString(2).orEmpty().ifBlank {"-" }
-                out.append(c.getString(1)).append(" (").append(c.getInt(2)).append(" پیام): ").append(hints).appendLine()
+                val dayLabel=runCatching {solar.format(Date(greg.parse(c.getString(1))!!.time))}.getOrDefault(c.getString(1))
+                out.append(dayLabel).append(" (").append(c.getInt(2)).append(" پیام): ").append(hints).appendLine()
             }
             out.toString()
         }
@@ -195,10 +200,10 @@ internal class Index(c:Context,name:String="personal-sms.db"):SQLiteOpenHelper(c
         f.until?.let {tests+="ts<?";args+=it.toString()}
         val q=normalized(f.word)
         if(q.isNotEmpty()) {
-            val tokens=Regex("[\\p{L}\\p{N}]+").findAll(q).map {it.value}.take(10).toList()
+            val tokens=Regex("[\\p{L}\\p{N}]+").findAll(q).map {it.value}.take(8).toList()
             if(tokens.isNotEmpty()) {
                 tests+="m.id IN (SELECT docid FROM terms WHERE words MATCH ?)"
-                args+=if(tokens.size==1) synonyms(tokens.first()).joinToString(" OR ") { "$it*" } else tokens.joinToString(" ") { "$it*" }
+                args+=tokens.joinToString(" ") { t -> synonyms(t).distinct().joinToString(" OR ","(",")") { "$it*" } }
             } else {tests+="instr(m.body,?)>0";args+=q}
         }
         val where=if(tests.isEmpty()) "" else " WHERE "+tests.joinToString(" AND ")
@@ -229,11 +234,16 @@ internal class Index(c:Context,name:String="personal-sms.db"):SQLiteOpenHelper(c
     }
     fun timeline(f:Filter):List<Pair<String,Int>> {
         val (where,args)=conditions(f)
-        val out=mutableListOf<Pair<String,Int>>()
-        readableDatabase.rawQuery("SELECT strftime('%Y-%m',ts/1000,'unixepoch','localtime'),count(*) FROM msg m $where GROUP BY 1 ORDER BY 1",args.toTypedArray()).use { c ->
-            while(c.moveToNext()) out+=c.getString(0) to c.getInt(1)
+        val counts=LinkedHashMap<String,Int>()
+        val cal=android.icu.util.Calendar.getInstance(android.icu.util.ULocale("fa_IR@calendar=persian"))
+        readableDatabase.rawQuery("SELECT ts FROM msg m $where ORDER BY ts ASC",args.toTypedArray()).use { c ->
+            while(c.moveToNext()) {
+                cal.timeInMillis=c.getLong(0)
+                val key="%04d/%02d".format(Locale.US,cal.get(android.icu.util.Calendar.YEAR),cal.get(android.icu.util.Calendar.MONTH)+1)
+                counts[key]=(counts[key] ?: 0)+1
+            }
         }
-        return out
+        return counts.toList().sortedBy {it.first}
     }
     fun find(f:Filter,limit:Int,offset:Int=0):List<Hit> {
         val (where,args)=conditions(f)
@@ -256,25 +266,46 @@ internal class Index(c:Context,name:String="personal-sms.db"):SQLiteOpenHelper(c
     }
     fun resolve(text:String):String? {
         val q=" "+normalized(text).replace(Regex("[^\\p{L}\\p{N}]+")," ")+" "
-        readableDatabase.rawQuery("""SELECT alias FROM aliases WHERE length(alias)>=2 AND instr(?, ' '||alias||' ')>0
-            ORDER BY length(alias) DESC LIMIT 1""",arrayOf(q)).use { if(it.moveToFirst()) return it.getString(0) }
-        val tokens=Regex("[\\p{L}\\p{N}]+").findAll(q).map {it.value}.filter {it.length>=3}.toSet()
+        val tokens=Regex("[\\p{L}\\p{N}]+").findAll(q).map {it.value}.filter {it.length>=2}.toSet()
         if(tokens.isEmpty()) return null
         var best:String?=null
         var score=0
         var tie=false
-        readableDatabase.rawQuery("SELECT DISTINCT alias FROM aliases WHERE length(alias)>=3",null).use { c ->
+        readableDatabase.rawQuery("""SELECT a.alias, coalesce((SELECT sum(weight) FROM evidence e WHERE e.alias=a.alias),0)
+            FROM aliases a WHERE length(a.alias)>=2""",null).use { c ->
             while(c.moveToNext()) {
                 val alias=c.getString(0)
-                val aTokens=Regex("[\\p{L}\\p{N}]+").findAll(alias).map {it.value}.filter {it.length>=3}.toSet()
+                val support=c.getInt(1)
+                val aTokens=Regex("[\\p{L}\\p{N}]+").findAll(alias).map {it.value}.filter {it.length>=2}.toSet()
                 if(aTokens.isEmpty()) continue
                 val match=aTokens.count { it in tokens }
                 if(match==0) continue
-                val s=match*1000
+                val exactWhole=" $alias " in q
+                val s=(if(exactWhole) 3000 else 0)+match*1000+(match*200/aTokens.size)+support.coerceAtMost(400)
                 if(s>score) {score=s;best=alias;tie=false}
                 else if(s==score && alias!=best) tie=true
             }
         }
         return if(tie) null else best
+    }
+    /** All identities linked to a phone key, including unconfirmed evidence, with confidence. */
+    fun identities(peer:String):List<Triple<String,Int,Int>> {
+        val out=mutableListOf<Triple<String,Int,Int>>()
+        readableDatabase.rawQuery("""SELECT p.alias,coalesce(sum(e.weight),0),coalesce(max(d.accepted),-1)
+            FROM people p LEFT JOIN evidence e ON e.peer=p.peer AND e.alias=p.alias
+            LEFT JOIN decisions d ON d.peer=p.peer AND d.alias=p.alias
+            WHERE p.peer=? GROUP BY p.alias""",arrayOf(peer)).use { c ->
+            while(c.moveToNext()) out+=Triple(c.getString(0),c.getInt(1),c.getInt(2))
+        }
+        return out
+    }
+    /** Message evidence supporting an inferred alias, newest first. */
+    fun evidenceFor(alias:String,limit:Int=12):List<Pair<Long,String>> {
+        val out=mutableListOf<Pair<Long,String>>()
+        readableDatabase.rawQuery("""SELECT m.ts,m.body FROM evidence e JOIN msg m ON m.id=e.mid
+            WHERE e.alias=? ORDER BY m.ts DESC LIMIT ?""",arrayOf(alias,limit.toString())).use { c ->
+            while(c.moveToNext()) out+=c.getLong(0) to c.getString(1)
+        }
+        return out
     }
 }

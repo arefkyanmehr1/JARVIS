@@ -20,9 +20,33 @@ internal fun topic(q:String):String {
 }
 internal data class SearchPage(val filter:Filter,val next:Int,val time:String,val expires:Long)
 internal fun Index.rememberPage(f:Filter,next:Int,time:String) {
-    page=SearchPage(f,next,time,android.os.SystemClock.elapsedRealtime()+900000L)
+    val expires=System.currentTimeMillis()+10800000L
+    page=SearchPage(f,next,time,android.os.SystemClock.elapsedRealtime()+10800000L)
+    val filterJson=org.json.JSONObject().put("person",f.person).put("word",f.word)
+        .put("from",f.from ?: org.json.JSONObject.NULL).put("until",f.until ?: org.json.JSONObject.NULL)
+        .put("last",f.last).put("sent",f.sent ?: org.json.JSONObject.NULL).toString()
+    writableDatabase.execSQL("DELETE FROM sessions")
+    writableDatabase.execSQL("INSERT INTO sessions(filter,next,last_ts,created) VALUES(?,?,?,?)",
+        arrayOf(filterJson,next.toString(),time,expires.toString()))
 }
-internal fun Index.currentPage()=page?.takeIf {android.os.SystemClock.elapsedRealtime()<it.expires}
+internal fun Index.currentPage():SearchPage? {
+    page?.takeIf {android.os.SystemClock.elapsedRealtime()<it.expires}?.let { return it }
+    val db=readableDatabase
+    val row=db.rawQuery("SELECT filter,next,last_ts,created FROM sessions ORDER BY id DESC LIMIT 1",null).use { c ->
+        if(!c.moveToNext()) return null
+        val created=c.getLong(3)
+        if(created<System.currentTimeMillis()) { writableDatabase.execSQL("DELETE FROM sessions"); return@use null }
+        val obj=org.json.JSONObject(c.getString(0))
+        val sent=if(obj.isNull("sent")) null else obj.getBoolean("sent")
+        val f=Filter(obj.optString("person"),obj.optString("word"),
+            if(obj.isNull("from")) null else obj.getLong("from"),
+            if(obj.isNull("until")) null else obj.getLong("until"),
+            obj.optBoolean("last"),sent)
+        SearchPage(f,c.getInt(1),c.getString(2),android.os.SystemClock.elapsedRealtime()+(created-System.currentTimeMillis()))
+    }
+    page=row
+    return row
+}
 internal val follow=Regex("""^(?:خب\s+|و\s+|پس\s+)*(قبلش|بعدش|ادامه|قدیمی تر|بعدی|پیام بعدی|پیام قبلی|بقیه|پیش از اون|(?:یک|دو|سه|چهار|\d+) (?:ماه|روز|سال) قبلش)(?:\s|[؟?!،.]|$)""")
 internal fun shifted(p:SearchPage,q:String):Filter? {
     val match=Regex("""(یک|دو|سه|چهار|\d+) (ماه|روز|سال) قبلش""").find(q) ?: return null
@@ -64,7 +88,7 @@ internal fun Index.readPage(f:Filter,start:Int,size:Int):Slice {
     }
 }
 
-private val eventWords=mapOf(
+internal val eventWords=mapOf(
     "مالی" to Regex("واریز|قرض|بدهی|طلبکار|تومان|تومن|پرداخت|ریال|کارت به کارت"),
     "قرار" to Regex("قرار |جلسه|ملاقات|وقت دکتر|رزرو"),
     "سفر" to Regex("سفر|بلیت|بلیط|پرواز|هتل|قطار"),

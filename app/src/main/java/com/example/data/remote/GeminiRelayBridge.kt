@@ -84,7 +84,7 @@ object GeminiRelayBridge {
         geminiRequest: GeminiRequest
     ): Result<GeminiResponse> = withContext(Dispatchers.IO) {
         try {
-            val targetUrl = "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$apiKey"
+            val targetUrl = "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent"
             val requestAdapter = moshi.adapter(GeminiRequest::class.java)
             val geminiJsonString = requestAdapter.toJson(geminiRequest)
             val payloadMap = moshi.adapter(Map::class.java).fromJson(geminiJsonString)
@@ -93,7 +93,8 @@ object GeminiRelayBridge {
                 url = targetUrl,
                 method = "POST",
                 headers = mapOf(
-                    "Content-Type" to "application/json"
+                    "Content-Type" to "application/json",
+                    "x-goog-api-key" to apiKey
                 ),
                 payload = payloadMap
             )
