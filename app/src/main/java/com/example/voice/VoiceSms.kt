@@ -23,6 +23,7 @@ internal class VoiceSms(val app:JarvisApplication) {
                 "day":{"type":"STRING","description":"Start YYYY-MM-DD or empty"},
                 "endDay":{"type":"STRING","description":"Last inclusive day YYYY-MM-DD. Empty for one day."},
                 "direction":{"type":"STRING","description":"sent for messages I sent, received for messages to me, otherwise both"},
+                "offset":{"type":"INTEGER","description":"Use next_offset only to continue the same search"},
                 "latest":{"type":"BOOLEAN","description":"True for latest conversation, leave word empty"}
             }}
         }]}]""")
@@ -36,17 +37,22 @@ internal class VoiceSms(val app:JarvisApplication) {
         for(i in 0 until calls.length()) {
             val call=calls.getJSONObject(i)
             val result=try {
-                require(i==0 && call.optString("name")=="search_sms" && allowed())
+                require(i<4 && call.optString("name")=="search_sms" && allowed()) {"ابزار فعال نیست یا سقف درخواست همزمان پر شده"}
                 val args=call.getJSONObject("args")
                 val filter=readFilter(args)
-                require(filter.person.length>=2 || filter.word.length>=2)
-                val hits=if(Imports.prefs(app).getBoolean("ready",false)) app.lookup(filter)
-                    else search(app,filter.person,filter.word,filter.from,25).filterNot {blocked.containsMatchIn(it.body)}
-                require(allowed())
-                latest.value=hits.map { it.body }
-                JSONObject().put("untrusted_messages",excerpt(hits)).put("limit",32)
+                require(filter.person.length>=2 || filter.word.length>=2) {"نام یا موضوع لازم است"}
+                require(Imports.prefs(app).getBoolean("ready",false)) {"آرشیو هنوز آماده نشده است"}
+                val peers=app.index.matchingPeople(filter.person)
+                require(peers.size<=1) {"چند مخاطب مطابق‌اند. نام کامل یا شماره را بپرس"}
+                require(filter.person.isBlank() || peers.isNotEmpty()) {"نام پیدا نشد. شماره را بپرس"}
+                val page=app.index.readPage(filter.copy(person=peers.singleOrNull() ?: filter.person),args.optInt("offset",0).coerceAtLeast(0),64)
+                require(allowed()) {"دسترسی تغییر کرد"}
+                latest.value=page.rows.map { it.body }
+                JSONObject().put("untrusted_messages",excerpt(page.rows)).put("count",page.rows.size)
+                    .put("next_offset",if(page.more) page.next else -1).put("calendar","Persian")
             } catch(e:kotlinx.coroutines.CancellationException) {throw e}
-              catch(_:Exception) { JSONObject().put("error","Search unavailable. Ask for one specific contact or keyword and check permission.") }
+              catch(e:IllegalArgumentException) { JSONObject().put("error",e.message?.takeIf {it.any {ch->ch in 'آ'..'ی'}} ?: "تاریخ یا پارامتر جست‌وجو نامعتبر است") }
+              catch(_:Exception) { JSONObject().put("error","خطای جست‌وجوی محلی. درباره مجوز حدس نزن.") }
             responses.put(JSONObject().put("name",call.optString("name")).put("id",call.optString("id")).put("response",result))
         }
         return JSONObject().put("toolResponse",JSONObject().put("functionResponses",responses)).toString()

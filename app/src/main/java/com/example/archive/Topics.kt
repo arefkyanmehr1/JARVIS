@@ -17,6 +17,16 @@ internal object Topics {
         db.execSQL("DELETE FROM days WHERE peer IN (SELECT peer FROM dirty)")
         db.execSQL("""INSERT INTO days SELECT peer,strftime('%Y%m%d',ts/1000,'unixepoch','localtime'),count(*),max(ts)
             FROM msg WHERE peer IN (SELECT peer FROM dirty) GROUP BY peer,strftime('%Y%m%d',ts/1000,'unixepoch','localtime')""")
+        db.execSQL("DELETE FROM evidence WHERE peer IN (SELECT peer FROM dirty)")
+        db.execSQL("DELETE FROM daily WHERE peer IN (SELECT peer FROM dirty)")
+        db.execSQL("DELETE FROM insights WHERE peer IN (SELECT peer FROM dirty)")
+        val daily=HashMap<String,Int>()
+        var day=""
+        fun saveDay(peer:String?) {
+            if(peer!=null && day.isNotEmpty()) db.execSQL("INSERT OR REPLACE INTO daily VALUES(?,?,?)",
+                arrayOf(peer,day,daily.entries.sortedByDescending {it.value}.take(4).joinToString(" · "){it.key}))
+            daily.clear()
+        }
         val counts=HashMap<String,Int>()
         var sent=0
         var current:String?=null
@@ -28,19 +38,26 @@ internal object Topics {
                 insert.bindString(1,peer);insert.bindString(2,keywords);insert.bindLong(3,sent.toLong());insert.executeInsert()
                 counts.clear();sent=0
             }
-            db.rawQuery("SELECT peer,body,sent FROM msg WHERE peer IN (SELECT peer FROM dirty) ORDER BY peer,ts DESC",null).use { rows ->
+            db.rawQuery("SELECT peer,body,sent,id,strftime('%Y%m%d',ts/1000,'unixepoch','localtime') FROM msg WHERE peer IN (SELECT peer FROM dirty) ORDER BY peer,ts DESC",null).use { rows ->
                 while(rows.moveToNext()) {
                     val peer=rows.getString(0)
+                    val nextDay=rows.getString(4)
+                    if(peer!=current || nextDay!=day) {saveDay(current);day=nextDay}
                     if(peer!=current) {flush();current=peer}
                     sent+=rows.getInt(2)
                     val text=rows.getString(1)
                     if(blocked.containsMatchIn(text))continue
+                    if(peer.any(Char::isDigit)) identityHint(text,rows.getInt(2)==1)?.let { alias ->
+                        db.execSQL("INSERT OR IGNORE INTO evidence VALUES(?,?,?,?)",arrayOf(peer,alias,rows.getLong(3),rows.getInt(2)))
+                    }
                     for(term in terms.findAll(text).map {normalized(it.value)}.distinct()) {
                         if(term in common) continue
+                        if(daily.size<512 || term in daily) daily[term]=(daily[term] ?: 0)+1
                         if(counts.size<4096 || term in counts) counts[term]=(counts[term] ?: 0)+1
                     }
                 }
             }
+            saveDay(current)
             flush()
         }
         db.execSQL("DELETE FROM dirty")

@@ -73,9 +73,35 @@ class ArchiveChatTest {
         val now=ask("امروز پیام از سارا چی بود؟")
         assertTrue(now.contains("بلیط قطار"))
         runCatching { Imports.start(app) }
-        assertTrue(app.getSharedPreferences("voice",0).getBoolean("searchSms",false))
+        assertFalse(app.getSharedPreferences("voice",0).getBoolean("searchSms",false))
         shadowOf(app).denyPermissions(Manifest.permission.READ_SMS)
         assertTrue(ask("دیروز مکالمه من و سارا درمورد چی بود؟").contains("مجوز"))
+    }
+    @Test fun evidenceDateAndPaging() {
+        val app=ApplicationProvider.getApplicationContext<JarvisApplication>()
+        val db=Index(app,"new.db")
+        try {
+            val t=dateRange("۲۰ شهریور ۱۴۰۳")!!.first
+            assertEquals(t,dateRange("۱۴۰۳/۰۶/۲۰")!!.first)
+            assertEquals(startDay(-2),dateRange("سه روز پیش")!!.second)
+            assertNotNull(dateRange("دو سال پیش"))
+            val peer="09121111111"
+            db.append((1..155).map {Row(it.toLong(),peer,if(it==1)"سلام من سارا هستم" else "خودرو",t+it,false)},emptyMap())
+            db.analyze(emptyMap())
+            val s=db.suggestions().single()
+            assertNull(db.resolve("سارا چی گفت"))
+            db.decide(s,true)
+            assertEquals("سارا",db.resolve("سارا چی گفت"))
+            val f=Filter(peer,"ماشین")
+            assertEquals(154,db.timeline(f).sumOf {it.second})
+            val page=db.readPage(f,0,64)
+            assertTrue(page.more)
+            assertEquals(91L,db.readPage(f,page.next,64).rows.first().id)
+            db.append(listOf(Row(2,peer,"تعویض",t+2,false)),emptyMap(),true)
+            assertEquals(153,db.timeline(f).sumOf {it.second})
+            db.decide(s.copy(state=1),false)
+            assertNull(db.resolve("سارا چی گفت"))
+        } finally {db.close();app.deleteDatabase("new.db")}
     }
     @Test fun crossConversationNumberSearchWorksLocally() {
         val app=ApplicationProvider.getApplicationContext<JarvisApplication>()

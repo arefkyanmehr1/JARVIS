@@ -22,9 +22,11 @@ internal fun startDay(offset:Int=0):Long=Calendar.getInstance().apply {
     set(Calendar.HOUR_OF_DAY,0);set(Calendar.MINUTE,0);set(Calendar.SECOND,0);set(Calendar.MILLISECOND,0);add(Calendar.DATE,offset)
 }.timeInMillis
 
-internal class Index(c:Context,name:String="personal-sms.db"):SQLiteOpenHelper(c,name,null,3) {
+internal class Index(c:Context,name:String="personal-sms.db"):SQLiteOpenHelper(c,name,null,4) {
+    @Volatile var page:SearchPage?=null
     init { setWriteAheadLoggingEnabled(true) }
     override fun onUpgrade(db:SQLiteDatabase,old:Int,new:Int) {
+        if(old<4) profileSchema(db)
         if(old<2) Topics.schema(db)
         if(old<3) {
             db.execSQL("CREATE TABLE IF NOT EXISTS aliases(peer TEXT NOT NULL,alias TEXT NOT NULL,PRIMARY KEY(peer,alias))")
@@ -42,28 +44,43 @@ internal class Index(c:Context,name:String="personal-sms.db"):SQLiteOpenHelper(c
         db.execSQL("CREATE TABLE marker(id INTEGER NOT NULL)")
         db.execSQL("INSERT INTO marker VALUES(0)")
         Topics.schema(db)
+        profileSchema(db)
     }
     fun lastId()=readableDatabase.compileStatement("SELECT id FROM marker").use { it.simpleQueryForLong() }
     fun pending()=readableDatabase.compileStatement("SELECT EXISTS(SELECT 1 FROM dirty)").use { it.simpleQueryForLong()!=0L }
     fun count()=readableDatabase.compileStatement("SELECT count(*) FROM msg").use { it.simpleQueryForLong() }
     fun clear() {
+        page=null
         val db=writableDatabase
         db.beginTransactionNonExclusive()
         try {
-            for(t in listOf("msg","terms","days","people","aliases","dirty","insights")) db.execSQL("DELETE FROM $t")
+            for(t in listOf("msg","terms","days","people","aliases","dirty","insights","evidence","decisions","daily")) db.execSQL("DELETE FROM $t")
             db.execSQL("UPDATE marker SET id=0")
             db.setTransactionSuccessful()
         } finally {db.endTransaction()}
     }
-    fun append(batch:List<Row>,names:Map<String,String>) {
+    fun append(batch:List<Row>,names:Map<String,String>,checkExisting:Boolean=false) {
         if(batch.isEmpty()) return
         val db=writableDatabase
         db.beginTransactionNonExclusive()
         try {
+            if(checkExisting) {
+                val existing=batch.associateBy { it.id }
+                db.rawQuery("SELECT id,peer,body,ts,sent FROM msg WHERE id IN ("+existing.keys.joinToString(",")+")",null).use { c ->
+                    while(c.moveToNext()) {
+                        val old=Row(c.getLong(0),c.getString(1),c.getString(2),c.getLong(3),c.getInt(4)==1)
+                        if(existing[old.id]!=old) {
+                            db.execSQL("INSERT OR IGNORE INTO dirty VALUES(?)",arrayOf(old.peer))
+                            db.execSQL("DELETE FROM terms WHERE docid=?",arrayOf(old.id))
+                            db.execSQL("DELETE FROM msg WHERE id=?",arrayOf(old.id))
+                        }
+                    }
+                }
+            }
             db.compileStatement("INSERT OR REPLACE INTO people VALUES(?,?,?)").use { stmt ->
                 db.compileStatement("INSERT OR IGNORE INTO aliases(peer,alias) VALUES(?,?)").use { alias ->
                     for(key in batch.map { it.peer }.toSet()) {
-                        val display=names[key] ?: key
+                        val display=names[key] ?: android.database.DatabaseUtils.stringForQuery(db,"SELECT COALESCE((SELECT label FROM people WHERE peer=?),?)",arrayOf(key,key))
                         val clean=normalized(display)
                         stmt.bindString(1,key);stmt.bindString(2,display);stmt.bindString(3,clean)
                         stmt.executeInsert()
@@ -118,7 +135,7 @@ internal class Index(c:Context,name:String="personal-sms.db"):SQLiteOpenHelper(c
         if(peers.isEmpty()) return ""
         val marks=peers.joinToString(","){"?"}
         val args=ArrayList<String>(peers)
-        var sql="SELECT d.day,d.total,i.hints FROM days d LEFT JOIN insights i ON i.peer=d.peer WHERE d.peer IN ($marks)"
+        var sql="SELECT d.day,d.total,i.hints FROM days d LEFT JOIN daily i ON i.peer=d.peer AND i.day=d.day WHERE d.peer IN ($marks)"
         val fmt=SimpleDateFormat("yyyyMMdd",Locale.US)
         if(from!=null) {sql+=" AND d.day>=?";args+=fmt.format(Date(from))}
         if(until!=null) {sql+=" AND d.day<=?";args+=fmt.format(Date(until-1))}
@@ -135,7 +152,7 @@ internal class Index(c:Context,name:String="personal-sms.db"):SQLiteOpenHelper(c
     fun peers(q:String="",limit:Int=80):List<Peer> {
         val result=mutableListOf<Peer>()
         readableDatabase.rawQuery("""SELECT d.peer,p.label,sum(d.total),max(d.last),count(*),coalesce(i.hints,''),coalesce(i.outgoing,0) FROM days d JOIN people p ON p.peer=d.peer LEFT JOIN insights i ON i.peer=d.peer
-            WHERE instr(p.alias,?)>0 OR instr(d.peer,?)>0 GROUP BY d.peer ORDER BY max(d.last) DESC LIMIT ?""",
+            WHERE d.peer IN (SELECT peer FROM aliases WHERE instr(alias,?)>0) OR instr(d.peer,?)>0 GROUP BY d.peer ORDER BY max(d.last) DESC LIMIT ?""",
             arrayOf(normalized(q),dial(q),limit.toString())).use { c ->
             while(c.moveToNext()) result.add(Peer(c.getString(0),c.getString(1),c.getInt(2),c.getLong(3),c.getInt(4),c.getString(5),c.getInt(6)))
         }
@@ -162,7 +179,7 @@ internal class Index(c:Context,name:String="personal-sms.db"):SQLiteOpenHelper(c
         }
         return results
     }
-    fun find(f:Filter,limit:Int):List<Hit> {
+    private fun conditions(f:Filter):Pair<String,List<String>> {
         val args=mutableListOf<String>()
         val tests=mutableListOf<String>()
         val peerKey=dial(f.person)
@@ -181,15 +198,27 @@ internal class Index(c:Context,name:String="personal-sms.db"):SQLiteOpenHelper(c
             val tokens=Regex("[\\p{L}\\p{N}]+").findAll(q).map {it.value}.take(10).toList()
             if(tokens.isNotEmpty()) {
                 tests+="m.id IN (SELECT docid FROM terms WHERE words MATCH ?)"
-                args+=tokens.joinToString(" ") { "$it*" }
+                args+=if(tokens.size==1) synonyms(tokens.first()).joinToString(" OR ") { "$it*" } else tokens.joinToString(" ") { "$it*" }
             } else {tests+="instr(m.body,?)>0";args+=q}
         }
         val where=if(tests.isEmpty()) "" else " WHERE "+tests.joinToString(" AND ")
+        return where to args
+    }
+    fun timeline(f:Filter):List<Pair<String,Int>> {
+        val (where,args)=conditions(f)
+        val out=mutableListOf<Pair<String,Int>>()
+        readableDatabase.rawQuery("SELECT strftime('%Y-%m',ts/1000,'unixepoch','localtime'),count(*) FROM msg m $where GROUP BY 1 ORDER BY 1",args.toTypedArray()).use { c ->
+            while(c.moveToNext()) out+=c.getString(0) to c.getInt(1)
+        }
+        return out
+    }
+    fun find(f:Filter,limit:Int,offset:Int=0):List<Hit> {
+        val (where,args)=conditions(f)
         val hits=mutableListOf<Hit>()
-        val fmt=SimpleDateFormat("yyyy/MM/dd HH:mm",Locale.US)
+        val fmt=solarFormat()
         var previous=0L
         readableDatabase.rawQuery("""SELECT m.id,m.peer,p.label,body,ts,sent FROM msg m JOIN people p ON p.peer=m.peer
-            $where ORDER BY ts DESC,m.id DESC LIMIT ?""", (args+limit.toString()).toTypedArray()).use { c ->
+            $where ORDER BY ts DESC,m.id DESC LIMIT ? OFFSET ?""", (args+limit.toString()+offset.toString()).toTypedArray()).use { c ->
             while(c.moveToNext()) {
                 val ts=c.getLong(4)
                 if(f.last && previous>0 && previous-ts>6*3600000L) break
@@ -218,7 +247,7 @@ internal class Index(c:Context,name:String="personal-sms.db"):SQLiteOpenHelper(c
                 if(aTokens.isEmpty()) continue
                 val match=aTokens.count { it in tokens }
                 if(match==0) continue
-                val s=match*1000+alias.length
+                val s=match*1000
                 if(s>score) {score=s;best=alias;tie=false}
                 else if(s==score && alias!=best) tie=true
             }

@@ -39,8 +39,7 @@ internal fun ArchiveWelcome(content:@Composable ()->Unit) {
         show=false
     }
     val permissions=rememberLauncherForActivityResult(RequestMultiplePermissions()) {
-        denied=app.checkSelfPermission(Manifest.permission.READ_SMS)!=android.content.pm.PackageManager.PERMISSION_GRANTED ||
-            app.checkSelfPermission(Manifest.permission.READ_CONTACTS)!=android.content.pm.PackageManager.PERMISSION_GRANTED
+        denied=app.checkSelfPermission(Manifest.permission.READ_SMS)!=android.content.pm.PackageManager.PERMISSION_GRANTED
         if(!denied) {
             running=true
             Imports.start(app)
@@ -69,9 +68,9 @@ internal fun ArchiveWelcome(content:@Composable ()->Unit) {
                 Text("دسترسی هوش مصنوعی به آرشیو (چت و Live 1)",Modifier.weight(1f),fontWeight=FontWeight.Bold)
                 Switch(ai,{ai=it;voice.edit().putBoolean("searchSms",it).apply()})
             }
-            Text("با شروع تحلیل روشن می‌شود. هنگام پرسش حداکثر ۶۴ پیام مرتبط به مدل می‌رود؛ اگر خاموشش کنی، جست‌وجو فقط روی گوشی انجام می‌شود و هیچ پیامی به مدل فرستاده نمی‌شود.",style=MaterialTheme.typography.bodySmall)
+            Text("فعال‌سازی اختیاری است. هنگام پرسش حداکثر ۶۴ پیام مرتبط به مدل می‌رود؛ اگر خاموشش کنی، جست‌وجو فقط روی گوشی انجام می‌شود و هیچ پیامی به مدل فرستاده نمی‌شود.",style=MaterialTheme.typography.bodySmall)
             if(denied) {
-                Text("مجوز خواندن پیامک و مخاطبین داده نشد. بدون نام مخاطبین، پرسش با اسم کار نمیکند؛ دوباره تلاش کن یا از تنظیمات گوشی مجوز بده.",color=MaterialTheme.colorScheme.error)
+                Text("برای دریافت، مجوز خواندن پیامک لازم است. مجوز مخاطبین برای افزودن نام‌ها اختیاری است.",color=MaterialTheme.colorScheme.error)
                 TextButton({app.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                     android.net.Uri.parse("package:"+app.packageName)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))}) {Text("تنظیمات مجوزها")}
             }
@@ -94,6 +93,10 @@ internal fun LocalThreads(app:JarvisApplication) {
     val revision by Imports.revision.collectAsState()
     var enabled by remember {mutableStateOf(Imports.enabled(app))}
     var ai by remember {mutableStateOf(voice.getBoolean("searchSms",false))}
+    var proposals by remember { mutableStateOf(emptyList<Suggestion>()) }
+    var review by remember { mutableStateOf(false) }
+    var health by remember {mutableStateOf("")}
+    LaunchedEffect(revision) {proposals=withContext(Dispatchers.IO){app.index.suggestions(true)}}
     var query by remember {mutableStateOf("")}
     var selection by remember {mutableStateOf<String?>(null)}
     var peers by remember {mutableStateOf(listOf<Peer>())}
@@ -102,14 +105,38 @@ internal fun LocalThreads(app:JarvisApplication) {
     var error by remember {mutableStateOf("")}
     val scope=rememberCoroutineScope()
     val ask=rememberLauncherForActivityResult(RequestMultiplePermissions()) { grants ->
-        if(grants[Manifest.permission.READ_SMS]==true && grants[Manifest.permission.READ_CONTACTS]==true) {
+        if(grants[Manifest.permission.READ_SMS]==true) {
             Imports.start(app)
             com.example.service.JarvisBackgroundService.start(app);enabled=true
-        } else error="مجوز خواندن پیامک و مخاطبین هر دو لازم است تا با اسم و شماره جست‌وجو شود"
+        } else error="مجوز خواندن پیامک لازم است"
     }
     LaunchedEffect(revision,query,limit) {
         delay(150)
         peers=withContext(Dispatchers.IO) { app.index.peers(query,limit) }
+    }
+    if(review) {
+        BackHandler {review=false}
+        LazyColumn(verticalArrangement=Arrangement.spacedBy(10.dp)) {
+            item {TextButton({review=false}) {Text("بازگشت به پیام‌ها")}}
+            items(proposals) { s ->
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(14.dp)) {
+                        Text(s.alias+" • "+s.peer,fontWeight=FontWeight.Bold)
+                        Text("نشانه‌ها: "+s.count+" • "+when(s.state){1->"تأیید شده";0->"رد شده";else->"پیشنهاد"})
+                        Text(s.sample)
+                        Row {
+                            for(accept in listOf(true,false)) TextButton(onClick={
+                                scope.launch {
+                                    withContext(Dispatchers.IO) {app.index.decide(s,accept)}
+                                    Imports.revision.value=System.currentTimeMillis()
+                                }
+                            },enabled=s.state!=(if(accept)1 else 0)) { Text(if(accept)"تأیید نام" else "رد نام") }
+                        }
+                    }
+                }
+            }
+        }
+        return
     }
     if(selection!=null) {
         BackHandler {selection=null}
@@ -126,6 +153,15 @@ internal fun LocalThreads(app:JarvisApplication) {
             Surface(color=colors.primary.copy(.08f),shape=RoundedCornerShape(24.dp)) {
                 Column(Modifier.padding(15.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
                     Text("حافظهٔ پیامک",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.ExtraBold)
+                    OutlinedButton(onClick={scope.launch {
+                        health=app.archiveStatus()
+                        if(localArchiveReady(app)) {
+                            val probe=withContext(Dispatchers.IO){app.index.find(Filter(),1).isNotEmpty()}
+                            health+=if(probe)"\nآزمایش خواندن محلی موفق بود." else "\nپیامی برای آزمایش وجود ندارد."
+                        }
+                    }}) {Text("بررسی دسترسی و آزمایش جست‌وجو")}
+                    if(health.isNotEmpty()) Text(health)
+                    if(proposals.isNotEmpty()) TextButton({review=!review}) { Text("بررسی پیشنهاد نام • "+proposals.count {it.state<0}) }
                     Text(error.ifBlank {status.ifBlank {prefs.getString("status","دریافت و تحلیل روی این گوشی").orEmpty()}},style=MaterialTheme.typography.bodyMedium)
                     if("از " in status && "٪" in status || status.contains("تحلیل")) LinearProgressIndicator(Modifier.fillMaxWidth())
                     Button({error="";ask.launch(arrayOf(Manifest.permission.READ_SMS,Manifest.permission.READ_CONTACTS))},Modifier.fillMaxWidth()) {

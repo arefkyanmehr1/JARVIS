@@ -10,7 +10,7 @@ import kotlinx.coroutines.*
 internal const val LOCAL_PREFIX="حافظهٔ پیامک • "
 private val lastMessage=Regex("""(?:آخرین|اخرین|آخرین بار|اخرین بار)\s*پیام(?:ک)?(?:م|ی|مو| ها)?\b|پیام(?:ک)? آخر""")
 private val outgoing=Regex("""پیام(?:ک)?م\b|پیام(?:ک)? به |فرستادم|دادم|ارسالی|ارسال کردم""")
-private val incoming=Regex("""پیام(?:ک)? از |دریافتی|برام فرستاد|بهم داد|فرستاده|به من داد""")
+private val incoming=Regex("""پیام(?:ک)? از |دریافتی|برام فرستاد|بهم گفت|بهم داد|فرستاده|به من داد""")
 private val family=listOf(setOf("مادرم","مامانم","مادر","مامان"),setOf("پدرم","بابام","پدر","بابا"))
 internal fun Index.lastFor(text:String):String? {
     val q=normalized(text)
@@ -21,7 +21,7 @@ internal fun Index.lastFor(text:String):String? {
     val keys=when {
         label!=null->matchingPeople(label)
         aliases!=null->aliases.filter { resolve(it)==it }.flatMap {matchingPeople(it)}.distinct()
-        else->return null
+        else->return if(ambiguous(q)!=null) "چند مخاطب با این نام دارم. نام کامل یا شماره را بنویس." else null
     }
     if(keys.size!=1) return "برای انتخاب مخاطب، اسم ذخیره‌شده یا شماره‌اش را بنویس."
     val direction=when {
@@ -29,8 +29,10 @@ internal fun Index.lastFor(text:String):String? {
         incoming.containsMatchIn(q)->false
         else->null
     }
-    val hit=find(Filter(person=keys.single(),sent=direction),1).firstOrNull() ?: return "پیامی با این مشخصات پیدا نشد."
+    val filter=Filter(person=keys.single(),sent=direction)
+    val hit=find(filter,1).firstOrNull() ?: return "پیامی با این مشخصات پیدا نشد."
     if(blocked.containsMatchIn(hit.body)) return "برای دیدن پیام حساس، بخش پیامک را باز کن."
+    rememberPage(filter,1,hit.time)
     return hit.who+" • "+hit.time+"\n"+hit.body
 }
 
@@ -66,5 +68,5 @@ internal fun smsTurn(text:String,previousUsers:List<String>):String {
     val previous=previousUsers.firstOrNull { !retry.matches(normalized(it)) } ?: return text
     return if(smsIntent(previous)) previous else text
 }
-internal val recallIntent=Regex("پیام|پيام|اس ام اس|مسیج|sms|آرشیو|ارشیو|مکالمه|گفتگو|گفت و گو|صحبت کرد|حرف زد|چی گفت|چی نوشت|برام فرستاد|چت|شماره.*(پیدا|گم)|(پیدا|گم).*شماره|بگرد|پیدا کن",RegexOption.IGNORE_CASE)
+internal val recallIntent=Regex("پیام|پيام|اس ام اس|مسیج|sms|آرشیو|ارشیو|مکالمه|گفتگو|گفت و گو|صحبت کرد|حرف زد|چی گفت|گفته|چی نوشت|دعوام|ناراحت شد|پول گرفت|خرید|بدهی|طلبم|قرار داشت|قبلش|بعدش|ادامه پیام|قدیمی تر|سال پیش|سال قبل|ماه پیش|درباره ماشین|کی بود که|کی بودم|برام فرستاد|چت|شماره.*(پیدا|گم)|(پیدا|گم).*شماره|بگرد|پیدا کن",RegexOption.IGNORE_CASE)
 internal fun smsIntent(text:String)=archiveQuestion(text) || Regex("آخرین پیام|اخرین پیام|پیام آخر|پیامک آخر|پیامم به|پیامک هام|پیام های|آخرین مکالمه|پیام هایم|پیامک های|پیامام|پیام هام|پیامک از|پیام از|پیامک.*دسترسی|دسترسی.*پیام|پارسال این موقع.*پیام|آخرین گفتگو|آخرین گفت و گو|مکالمه من و|گفتگو من و|دیروز.*(مکالمه|گفتگو|پیام)|(مکالمه|گفتگو|پیام).*دیروز|فلان روز.*(مکالمه|گفتگو|پیام)").containsMatchIn(normalized(text))

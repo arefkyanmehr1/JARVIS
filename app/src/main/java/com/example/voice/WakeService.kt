@@ -214,7 +214,7 @@ class WakeService: Service() {
         val instruction=buildString {
             if(!public) {
                 appendLine("برای سؤال دربارهٔ دسترسی، فقط وضعیت فعلی را توضیح بده. بدون نتیجهٔ ابزار هرگز ادعای جست‌وجو نکن. تاریخچه دربارهٔ دسترسی معتبر نیست.")
-                if(search!=null) appendLine(app.archiveStatus())
+                if(search!=null) appendLine(app.archiveStatus()+" تاریخ خروجی ابزار شمسی است. برای ادامه جست‌وجو از next_offset مثبت استفاده کن.")
                 else appendLine("در این جلسه ابزار پیامک فعال نیست. برای بررسی دسترسی محلی، نشانگر آرشیو بالای چت را پیشنهاد کن. درباره مجوز گوشی حدس نزن.")
             }
             if(search!=null) {
@@ -252,7 +252,7 @@ class WakeService: Service() {
                 val (input,output)=live.response({show("دارم حرف می‌زنم","speak")},{level.value=it})
                 if(!public && input.isNotBlank() && output.isNotBlank() && !locked) {
                     app.chatRepository.insertUserMessage(input)
-                    app.chatRepository.insertJarvisMessage("Live 1 • "+output)
+                    app.chatRepository.insertJarvisMessage((if(search!=null) LOCAL_PREFIX else "")+"Live 1 • "+output)
                     if(archiveQuestion(input)) app.chatRepository.insertJarvisMessage(LOCAL_PREFIX+app.archiveStatus())
                     if(!smsIntent(input)) app.learnPreference(input)
                 }

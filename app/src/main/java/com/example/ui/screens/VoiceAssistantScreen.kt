@@ -108,7 +108,7 @@ fun VoiceAssistantScreen(vm:com.example.ui.JarvisViewModel,agenda:()->Unit) {
     val autoReply by vm.isAutoReplyEnabled.collectAsState()
     val keys by vm.allApiKeys.collectAsState()
     val allowSearch=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        sms=it[Manifest.permission.READ_SMS]==true && it[Manifest.permission.READ_CONTACTS]==true
+        sms=it[Manifest.permission.READ_SMS]==true
         prefs.edit().putBoolean("searchSms",sms).apply()
     }
     val colors=MaterialTheme.colorScheme
@@ -195,7 +195,7 @@ fun VoiceAssistantScreen(vm:com.example.ui.JarvisViewModel,agenda:()->Unit) {
                 Row(verticalAlignment=Alignment.CenterVertically) {
                     Text("دسترسی هوش مصنوعی به آرشیو محلی (چت و Live 1)",Modifier.weight(1f),color=colors.onSurface)
                     Switch(sms,{
-                        if(it) allowSearch.launch(arrayOf(Manifest.permission.READ_SMS,Manifest.permission.READ_CONTACTS))
+                        if(it) allowSearch.launch(arrayOf(Manifest.permission.READ_SMS))
                         else {sms=false;prefs.edit().putBoolean("searchSms",false).apply()}
                     },enabled=!busy)
                 }
