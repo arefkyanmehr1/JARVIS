@@ -116,18 +116,21 @@ internal fun List<ArchiveContact>.matchContacts(
             for (i in words.indices) for (j in names.indices) {
                 var count = 0
                 var literal = true
+                var prefix = false
                 while (i+count < words.size && j+count < names.size) {
                     val term = words[i+count]
                     val name = names[j+count]
                     if (term != name) {
                         literal = false
-                        if (!transliterates(term, name) &&
-                            !(allowPrefix && term.length >= 3 && name.startsWith(term))) break
+                        if (!transliterates(term, name)) {
+                            if (!allowPrefix || term.length < 3 || !name.startsWith(term)) break
+                            prefix = true
+                        }
                     }
                     count++
                     val full = count == names.size
                     val preference = if (!selecting) 0 else
-                        (if (literal) 4 else 0) + (if (full) 2 else 0)
+                        (if (literal) 4 else 0) + (if (full && !prefix) 2 else 0)
                     best = maxOf(best, count*10+preference)
                 }
             }

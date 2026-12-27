@@ -148,7 +148,7 @@ private fun Timeline(vm:JarvisViewModel) {
     LaunchedEffect(messages.lastOrNull()?.id) { if(messages.isNotEmpty()) list.scrollToItem(0) }
     Column(Modifier.fillMaxSize().padding(horizontal=16.dp)) {
         Row(verticalAlignment=Alignment.CenterVertically) {
-            Text("روی این گوشی • ${messages.size} پیام",Modifier.weight(1f),style=MaterialTheme.typography.bodySmall)
+            Text("${messages.size} پیام در گفتگوی تو با جارویس",Modifier.weight(1f),style=MaterialTheme.typography.bodySmall)
             TextButton({clear=true},enabled=messages.isNotEmpty()) {Text("پاک‌کردن")}
         }
         Surface(onClick={refresh++;inspect=true},color=colors.secondaryContainer,shape=RoundedCornerShape(16.dp)) {
